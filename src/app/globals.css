@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@theme {
+  --font-inter: "Inter", system-ui, sans-serif;
+  --font-montserrat: "Montserrat", "Inter", system-ui, sans-serif;
+}
+
+:root {
+  --vm-bg: #0A0A14;
+  --vm-surface: #13131F;
+  --vm-primary: #D946EF;
+  --vm-secondary: #8B5CF6;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--vm-bg);
+  color: #F8F8FF;
+  font-family: var(--font-inter);
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-montserrat);
+}
+
+@utility vm-glass {
+  background: rgba(10, 10, 20, 0.82);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+@utility vm-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+@utility vm-gradient-text {
+  background: linear-gradient(135deg, #D946EF 0%, #8B5CF6 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+@utility vm-gradient-btn {
+  background: linear-gradient(135deg, #D946EF 0%, #8B5CF6 100%);
+  box-shadow: 0 0 28px rgba(217, 70, 239, 0.32), 0 4px 16px rgba(0, 0, 0, 0.4);
+  transition: box-shadow 0.3s ease, opacity 0.2s ease, transform 0.15s ease;
+
+  &:hover {
+    box-shadow: 0 0 48px rgba(217, 70, 239, 0.52), 0 4px 24px rgba(0, 0, 0, 0.4);
+    opacity: 0.93;
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+}
+
+@utility vm-divider {
+  background: linear-gradient(90deg, transparent, rgba(217, 70, 239, 0.35), rgba(139, 92, 246, 0.35), transparent);
+  height: 1px;
+}
