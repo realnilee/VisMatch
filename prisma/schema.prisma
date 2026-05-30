@@ -3,9 +3,26 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+// Only SubscriptionPlan uses enum — it's set programmatically, not from user input.
+// Gender, Orientation, bodyType etc. stay as String because the UI
+// stores Russian text directly ("Мужской", "Гетеро") — converting them
+// to enums would require rewriting all onboarding/feed UI.
+
+enum SubscriptionPlan {
+  FREE
+  LITE
+  PLUS
+  VIP
+}
+
+// ─── User ─────────────────────────────────────────────────────────────────────
 
 model User {
   id            String    @id @default(cuid())
@@ -22,52 +39,74 @@ model User {
   matchesA      Match[]         @relation("MatchA")
   matchesB      Match[]         @relation("MatchB")
   messagesSent  Message[]       @relation("MessagesSent")
-  subscription  Subscription?
-  rouletteUsage RouletteUsage[]
+  subscription   Subscription?
+  rouletteUsage  RouletteUsage[]
+  rouletteQueue  RouletteQueue?
 }
 
-model Profile {
-  id           String   @id @default(cuid())
-  userId       String   @unique
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+// ─── Profile ──────────────────────────────────────────────────────────────────
 
-  username     String   @unique
-  displayName  String
-  bio          String?
-  birthDate    DateTime
+model Profile {
+  id     String @id @default(cuid())
+  userId String @unique
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Identity
+  username    String   @unique
+  displayName String
+  bio         String?
+  birthDate   DateTime
+
+  // Appearance — stored as Russian strings matching UI chip values
   gender       String
   orientation  String
-
   height       Int?
   bodyType     String?
   hairColor    String?
   eyeColor     String?
   ethnicity    String?
-  hasTattoos   Boolean  @default(false)
-  hasPiercings Boolean  @default(false)
+  hasTattoos   Boolean @default(false)
+  hasPiercings Boolean @default(false)
   hairStyle    String?
 
-  // Comma-separated strings (SQLite has no array type)
-  lookingFor    String @default("")
-  interests     String @default("")
-  prefGender    String @default("")
-  prefBodyTypes String @default("")
+  // Goals & interests (comma-separated)
+  lookingFor String @default("")
+  interests  String @default("")
 
+  // Location
   occupation String?
   city       String?
-  country    String  @default("RU")
+  country    String @default("RU")
 
-  prefAgeMin Int @default(18)
-  prefAgeMax Int @default(50)
+  // Match preferences (comma-separated for multi-select, numbers for age)
+  prefGender     String @default("")
+  prefBodyTypes  String @default("")
+  prefHairColors String @default("")
+  prefAgeMin     Int    @default(18)
+  prefAgeMax     Int    @default(50)
 
-  isVerified Boolean  @default(false)
-  isOnline   Boolean  @default(false)
+  // Status
+  isVerified Boolean   @default(false)
+  isOnline   Boolean   @default(false)
   lastSeen   DateTime?
   avatarUrl  String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  // Indexes for feed filtering and roulette matching
+  @@index([gender])
+  @@index([country])
+  @@index([city])
+  @@index([isOnline])
+  @@index([birthDate])
+  @@index([height])
+  @@index([bodyType])
+  @@index([hasTattoos])
+  @@index([hasPiercings])
 }
+
+// ─── Photo ────────────────────────────────────────────────────────────────────
 
 model Photo {
   id         String   @id @default(cuid())
@@ -78,7 +117,13 @@ model Photo {
   isApproved Boolean  @default(false)
   order      Int      @default(0)
   createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([userId])
+  @@index([userId, order])
 }
+
+// ─── Like ─────────────────────────────────────────────────────────────────────
 
 model Like {
   id          String   @id @default(cuid())
@@ -86,52 +131,107 @@ model Like {
   toUserId    String
   isSuperLike Boolean  @default(false)
   createdAt   DateTime @default(now())
-  from        User     @relation("LikesSent", fields: [fromUserId], references: [id])
-  to          User     @relation("LikesReceived", fields: [toUserId], references: [id])
+
+  from User @relation("LikesSent",     fields: [fromUserId], references: [id], onDelete: Cascade)
+  to   User @relation("LikesReceived", fields: [toUserId],   references: [id], onDelete: Cascade)
 
   @@unique([fromUserId, toUserId])
+  @@index([fromUserId])
+  @@index([toUserId])
 }
+
+// ─── Match ────────────────────────────────────────────────────────────────────
 
 model Match {
   id        String    @id @default(cuid())
   userAId   String
   userBId   String
   createdAt DateTime  @default(now())
-  userA     User      @relation("MatchA", fields: [userAId], references: [id])
-  userB     User      @relation("MatchB", fields: [userBId], references: [id])
-  messages  Message[]
+
+  userA    User      @relation("MatchA", fields: [userAId], references: [id], onDelete: Cascade)
+  userB    User      @relation("MatchB", fields: [userBId], references: [id], onDelete: Cascade)
+  messages Message[]
 
   @@unique([userAId, userBId])
+  @@index([userAId])
+  @@index([userBId])
 }
+
+// ─── Message ──────────────────────────────────────────────────────────────────
 
 model Message {
   id        String   @id @default(cuid())
   matchId   String
-  match     Match    @relation(fields: [matchId], references: [id])
   senderId  String
-  sender    User     @relation("MessagesSent", fields: [senderId], references: [id])
   content   String
   isRead    Boolean  @default(false)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  sender User  @relation("MessagesSent", fields: [senderId], references: [id], onDelete: Cascade)
+
+  // Composite index for paginated chat history queries
+  @@index([matchId, createdAt])
+  @@index([senderId])
 }
 
+// ─── Subscription ─────────────────────────────────────────────────────────────
+
 model Subscription {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id])
-  plan      String
+  id        String           @id @default(cuid())
+  userId    String           @unique
+  plan      SubscriptionPlan @default(FREE)
   startDate DateTime
   endDate   DateTime
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  isActive  Boolean          @default(true)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isActive])
 }
+
+// ─── RouletteUsage ────────────────────────────────────────────────────────────
 
 model RouletteUsage {
   id          String   @id @default(cuid())
   userId      String
-  user        User     @relation(fields: [userId], references: [id])
   date        DateTime
   secondsUsed Int      @default(0)
 
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
   @@unique([userId, date])
+  @@index([userId])
+}
+
+// ─── RouletteQueue ────────────────────────────────────────────────────────────
+// Matchmaking queue — one row per user in the queue.
+// Matched pair shares a roomName. Status transitions:
+//   waiting → matched (by matchmaking) → ended (by either party leaving)
+
+enum RouletteQueueStatus {
+  waiting
+  matched
+  ended
+}
+
+model RouletteQueue {
+  id        String              @id @default(cuid())
+  userId    String              @unique
+  status    RouletteQueueStatus @default(waiting)
+  roomName  String?             // Populated when status = matched
+  partnerId String?             // The other user's id
+  // Preference filters stored as JSON string for flexibility
+  filters   String              @default("{}")
+  joinedAt  DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([joinedAt])
 }

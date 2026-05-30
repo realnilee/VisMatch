@@ -15,6 +15,8 @@ export async function GET(req: NextRequest) {
   const genders = searchParams.get("genders")?.split(",").filter(Boolean) ?? [];
   const ageMin = parseInt(searchParams.get("ageMin") ?? "18");
   const ageMax = parseInt(searchParams.get("ageMax") ?? "80");
+  const heightMin = parseInt(searchParams.get("heightMin") ?? "0");
+  const heightMax = parseInt(searchParams.get("heightMax") ?? "999");
   const hasTattoos = searchParams.get("hasTattoos");
   const hasPiercings = searchParams.get("hasPiercings");
 
@@ -38,6 +40,7 @@ export async function GET(req: NextRequest) {
       ...(bodyTypes.length ? { bodyType: { in: bodyTypes } } : {}),
       ...(hairColors.length ? { hairColor: { in: hairColors } } : {}),
       ...(eyeColors.length ? { eyeColor: { in: eyeColors } } : {}),
+      ...(searchParams.get("heightMin") || searchParams.get("heightMax") ? { height: { gte: heightMin, lte: heightMax } } : {}),
       ...(hasTattoos !== null ? { hasTattoos: hasTattoos === "true" } : {}),
       ...(hasPiercings !== null ? { hasPiercings: hasPiercings === "true" } : {}),
     },

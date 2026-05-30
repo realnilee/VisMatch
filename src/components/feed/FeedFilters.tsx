@@ -21,6 +21,8 @@ export type FilterState = {
   eyeColors: string[];
   ageMin: number;
   ageMax: number;
+  heightMin: number;
+  heightMax: number;
   hasTattoos: boolean | null;
   hasPiercings: boolean | null;
 };
@@ -43,6 +45,8 @@ export function FeedFilters({ onChange }: Props) {
     eyeColors: [],
     ageMin: 18,
     ageMax: 60,
+    heightMin: 140,
+    heightMax: 220,
     hasTattoos: null,
     hasPiercings: null,
   });
@@ -61,6 +65,7 @@ export function FeedFilters({ onChange }: Props) {
     filters.hasTattoos !== null ? 1 : 0,
     filters.hasPiercings !== null ? 1 : 0,
     filters.ageMin > 18 || filters.ageMax < 60 ? 1 : 0,
+    filters.heightMin > 140 || filters.heightMax < 220 ? 1 : 0,
   ].reduce((a, b) => a + b, 0);
 
   return (
@@ -105,17 +110,63 @@ export function FeedFilters({ onChange }: Props) {
             <div className="p-5 space-y-6">
               {/* Возраст */}
               <Section label="Возраст" id="age" expanded={expanded} setExpanded={setExpanded}>
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm text-gray-300">
-                    <span>{filters.ageMin}</span>
-                    <span>{filters.ageMax}</span>
+                <div className="flex items-end gap-3">
+                  <div className="flex-1">
+                    <label className="block text-xs text-gray-500 mb-1.5">От</label>
+                    <input
+                      type="number"
+                      min={18}
+                      max={filters.ageMax - 1}
+                      value={filters.ageMin}
+                      onChange={(e) => update({ ageMin: Math.max(18, Math.min(+e.target.value, filters.ageMax - 1)) })}
+                      className="w-full rounded-xl px-3 py-2.5 text-sm text-white text-center outline-none"
+                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+                    />
                   </div>
-                  <input type="range" min={18} max={80} value={filters.ageMin}
-                    onChange={(e) => update({ ageMin: Math.min(+e.target.value, filters.ageMax - 1) })}
-                    className="w-full accent-fuchsia-500" />
-                  <input type="range" min={18} max={80} value={filters.ageMax}
-                    onChange={(e) => update({ ageMax: Math.max(+e.target.value, filters.ageMin + 1) })}
-                    className="w-full accent-fuchsia-500" />
+                  <span className="text-gray-600 text-sm pb-2.5">—</span>
+                  <div className="flex-1">
+                    <label className="block text-xs text-gray-500 mb-1.5">До</label>
+                    <input
+                      type="number"
+                      min={filters.ageMin + 1}
+                      max={80}
+                      value={filters.ageMax}
+                      onChange={(e) => update({ ageMax: Math.min(80, Math.max(+e.target.value, filters.ageMin + 1)) })}
+                      className="w-full rounded-xl px-3 py-2.5 text-sm text-white text-center outline-none"
+                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+                    />
+                  </div>
+                </div>
+              </Section>
+
+              {/* Рост */}
+              <Section label="Рост (см)" id="height" expanded={expanded} setExpanded={setExpanded}>
+                <div className="flex items-end gap-3">
+                  <div className="flex-1">
+                    <label className="block text-xs text-gray-500 mb-1.5">От</label>
+                    <input
+                      type="number"
+                      min={140}
+                      max={filters.heightMax - 1}
+                      value={filters.heightMin}
+                      onChange={(e) => update({ heightMin: Math.max(140, Math.min(+e.target.value, filters.heightMax - 1)) })}
+                      className="w-full rounded-xl px-3 py-2.5 text-sm text-white text-center outline-none"
+                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+                    />
+                  </div>
+                  <span className="text-gray-600 text-sm pb-2.5">—</span>
+                  <div className="flex-1">
+                    <label className="block text-xs text-gray-500 mb-1.5">До</label>
+                    <input
+                      type="number"
+                      min={filters.heightMin + 1}
+                      max={220}
+                      value={filters.heightMax}
+                      onChange={(e) => update({ heightMax: Math.min(220, Math.max(+e.target.value, filters.heightMin + 1)) })}
+                      className="w-full rounded-xl px-3 py-2.5 text-sm text-white text-center outline-none"
+                      style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
+                    />
+                  </div>
                 </div>
               </Section>
 
@@ -203,7 +254,7 @@ export function FeedFilters({ onChange }: Props) {
               {activeCount > 0 && (
                 <button
                   onClick={() => {
-                    const def: FilterState = { genders: [], bodyTypes: [], hairColors: [], eyeColors: [], ageMin: 18, ageMax: 60, hasTattoos: null, hasPiercings: null };
+                    const def: FilterState = { genders: [], bodyTypes: [], hairColors: [], eyeColors: [], ageMin: 18, ageMax: 60, heightMin: 140, heightMax: 220, hasTattoos: null, hasPiercings: null };
                     setFilters(def);
                     onChange(def);
                   }}
@@ -266,7 +317,7 @@ function TriToggle({ label, value, onChange }: { label: string; value: boolean |
               borderRight: i < 2 ? "1px solid rgba(255,255,255,0.08)" : "none",
             }}
           >
-            {v === null ? "Любые" : v ? "Есть" : "Нет"}
+            {v === null ? "Неважно" : v ? "Есть" : "Нет"}
           </button>
         ))}
       </div>

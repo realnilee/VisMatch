@@ -6,13 +6,12 @@ import { db } from "@/lib/db";
 interface RegisterInput {
   email: string;
   password: string;
-  displayName: string;
 }
 
 export async function registerUser(input: RegisterInput) {
-  const { email, password, displayName } = input;
+  const { email, password } = input;
 
-  if (!email || !password || !displayName) {
+  if (!email || !password) {
     return { error: "Заполните все поля" };
   }
   if (password.length < 8) {

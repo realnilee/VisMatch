@@ -12,9 +12,6 @@ export const authConfig: NextAuthConfig = {
       const { pathname } = nextUrl;
       const isProtected = PROTECTED.some((p) => pathname.startsWith(p));
       if (isProtected && !isLoggedIn) return false;
-      if ((pathname === "/login" || pathname === "/register") && isLoggedIn) {
-        return Response.redirect(new URL("/feed", nextUrl));
-      }
       return true;
     },
   },

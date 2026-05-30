@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { SwipeCard, FeedCard } from "./SwipeCard";
 import { likeUser, skipUser } from "@/server/actions/likes";
-import { Heart, Sparkles } from "lucide-react";
+import { Heart, Sparkles, RefreshCw } from "lucide-react";
+import Link from "next/link";
 
 type MatchToast = { matchId: string; displayName: string; avatarUrl: string | null } | null;
 
@@ -18,21 +19,16 @@ export function SwipeStack({ initialCards, filters }: Props) {
   const [matchToast, setMatchToast] = useState<MatchToast>(null);
   const [loading, setLoading] = useState(false);
 
-  // Reload cards when filters change
   useEffect(() => {
     setLoading(true);
     const params = new URLSearchParams(filters);
     fetch(`/api/feed?${params}`)
       .then((r) => r.json())
-      .then((data) => {
-        setCards(data.cards ?? []);
-      })
+      .then((data) => setCards(data.cards ?? []))
       .finally(() => setLoading(false));
   }, [filters]);
 
-  const removeTop = useCallback(() => {
-    setCards((prev) => prev.slice(1));
-  }, []);
+  const removeTop = useCallback(() => setCards((prev) => prev.slice(1)), []);
 
   const handleLike = useCallback(async () => {
     const top = cards[0];
@@ -41,7 +37,7 @@ export function SwipeStack({ initialCards, filters }: Props) {
     const result = await likeUser(top.userId);
     if (result.type === "matched") {
       setMatchToast({ matchId: result.matchId, ...result.matchedUser });
-      setTimeout(() => setMatchToast(null), 4000);
+      setTimeout(() => setMatchToast(null), 5000);
     }
   }, [cards, removeTop]);
 
@@ -52,33 +48,61 @@ export function SwipeStack({ initialCards, filters }: Props) {
     await skipUser(top.userId);
   }, [cards, removeTop]);
 
+  const handleSuperLike = useCallback(async () => {
+    const top = cards[0];
+    if (!top) return;
+    removeTop();
+    const result = await likeUser(top.userId);
+    if (result.type === "matched") {
+      setMatchToast({ matchId: result.matchId, ...result.matchedUser });
+      setTimeout(() => setMatchToast(null), 5000);
+    }
+  }, [cards, removeTop]);
+
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-[520px] gap-3">
-        <div className="w-8 h-8 rounded-full border-2 border-fuchsia-500 border-t-transparent animate-spin" />
-        <p className="text-gray-500 text-sm">Ищем анкеты…</p>
+      <div className="flex flex-col items-center justify-center h-[540px] gap-4">
+        <div className="relative w-12 h-12">
+          <div className="absolute inset-0 rounded-full border-2 border-fuchsia-500/20" />
+          <div className="absolute inset-0 rounded-full border-2 border-fuchsia-500 border-t-transparent animate-spin" />
+        </div>
+        <p className="text-gray-500 text-sm">Подбираем анкеты…</p>
       </div>
     );
   }
 
   if (cards.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[520px] gap-4 text-center px-6">
-        <div className="w-20 h-20 rounded-full flex items-center justify-center" style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.2), rgba(139,92,246,0.2))", border: "1px solid rgba(217,70,239,0.3)" }}>
+      <div className="flex flex-col items-center justify-center h-[540px] gap-5 text-center px-6">
+        <div className="w-20 h-20 rounded-full flex items-center justify-center"
+          style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.15), rgba(139,92,246,0.15))", border: "1px solid rgba(217,70,239,0.3)" }}>
           <Sparkles size={32} className="text-fuchsia-400" />
         </div>
         <div>
-          <h3 className="text-white font-semibold text-lg">Анкеты закончились</h3>
-          <p className="text-gray-500 text-sm mt-1">Попробуй изменить фильтры или загляни позже</p>
+          <h3 className="text-white font-bold text-xl">Анкеты закончились</h3>
+          <p className="text-gray-500 text-sm mt-2 leading-relaxed">Попробуй изменить фильтры<br />или загляни позже</p>
         </div>
+        <button
+          onClick={() => {
+            setLoading(true);
+            fetch("/api/feed")
+              .then((r) => r.json())
+              .then((d) => setCards(d.cards ?? []))
+              .finally(() => setLoading(false));
+          }}
+          className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium text-gray-300 transition-all hover:text-white"
+          style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+        >
+          <RefreshCw size={14} />
+          Обновить
+        </button>
       </div>
     );
   }
 
   return (
     <div className="relative">
-      {/* Card stack */}
-      <div className="relative w-full h-[520px]">
+      <div className="relative w-full h-[540px]">
         <AnimatePresence>
           {cards.slice(0, 3).map((card, i) => (
             <SwipeCard
@@ -88,37 +112,73 @@ export function SwipeStack({ initialCards, filters }: Props) {
               index={i}
               onLike={handleLike}
               onSkip={handleSkip}
+              onSuperLike={handleSuperLike}
             />
           ))}
         </AnimatePresence>
       </div>
 
+      {/* Remaining count */}
+      {cards.length > 1 && (
+        <p className="text-center text-xs text-gray-600 mt-3">
+          Ещё {cards.length - 1} {cards.length - 1 === 1 ? "анкета" : cards.length - 1 < 5 ? "анкеты" : "анкет"}
+        </p>
+      )}
+
       {/* Match toast */}
       <AnimatePresence>
         {matchToast && (
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none"
+          <motion.div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(8px)" }}
+            onClick={() => setMatchToast(null)}
           >
-            <div
-              className="vm-card rounded-3xl p-8 flex flex-col items-center gap-4 max-w-xs mx-4 text-center pointer-events-auto"
-              style={{ border: "1px solid rgba(217,70,239,0.5)", boxShadow: "0 0 60px rgba(217,70,239,0.3)" }}
+            <motion.div
+              initial={{ scale: 0.7, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.8, opacity: 0 }}
+              transition={{ type: "spring", damping: 18, stiffness: 260 }}
+              className="w-full max-w-xs rounded-3xl p-8 flex flex-col items-center gap-5 text-center"
+              style={{
+                background: "linear-gradient(180deg, rgba(217,70,239,0.12) 0%, rgba(13,13,26,0.98) 100%)",
+                border: "1px solid rgba(217,70,239,0.5)",
+                boxShadow: "0 0 80px rgba(217,70,239,0.25)",
+              }}
+              onClick={(e) => e.stopPropagation()}
             >
-              <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: "linear-gradient(135deg, #D946EF, #8B5CF6)" }}>
-                <Heart size={32} className="text-white" fill="white" />
-              </div>
+              {/* Animated heart */}
+              <motion.div
+                animate={{ scale: [1, 1.15, 1] }}
+                transition={{ repeat: Infinity, duration: 1.4, ease: "easeInOut" }}
+                className="w-20 h-20 rounded-full flex items-center justify-center"
+                style={{ background: "linear-gradient(135deg, #D946EF, #8B5CF6)" }}>
+                <Heart size={36} className="text-white" fill="white" />
+              </motion.div>
+
               <div>
-                <p className="text-fuchsia-400 text-sm font-semibold uppercase tracking-wider mb-1">Взаимный лайк!</p>
-                <h3 className="text-white text-xl font-bold">Это матч с {matchToast.displayName} ✦</h3>
-                <p className="text-gray-400 text-sm mt-1">Можно написать друг другу</p>
+                <p className="text-fuchsia-400 text-xs font-bold uppercase tracking-[0.15em] mb-2">Взаимный лайк!</p>
+                <h3 className="text-white text-2xl font-bold leading-tight">
+                  Это мэтч<br />
+                  <span className="vm-gradient-text">с {matchToast.displayName}</span> ✦
+                </h3>
+                <p className="text-gray-400 text-sm mt-2">Самое время написать первым</p>
               </div>
-              <a
-                href={`/matches`}
-                className="vm-gradient-btn text-white text-sm font-semibold px-6 py-2.5 rounded-full"
+
+              <Link
+                href="/matches"
+                className="w-full py-3.5 rounded-2xl text-center text-white font-bold text-sm"
+                style={{ background: "linear-gradient(135deg,#D946EF,#8B5CF6)" }}
               >
-                Написать
-              </a>
-            </div>
-          </div>
+                Написать сейчас
+              </Link>
+              <button onClick={() => setMatchToast(null)} className="text-gray-600 text-xs hover:text-gray-400 transition-colors">
+                Продолжить свайпать
+              </button>
+            </motion.div>
+          </motion.div>
         )}
       </AnimatePresence>
     </div>

@@ -1,5 +1,4 @@
-import Link from "next/link";
-import { LogoIcon } from "@/components/landing/LogoIcon";
+import { LogoLink } from "@/components/shared/LogoLink";
 
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -34,14 +33,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         />
       </div>
 
-      {/* Logo */}
-      <Link href="/" className="flex items-center gap-2.5 mb-8 relative z-10">
-        <LogoIcon size={36} />
-        <span className="text-xl font-bold tracking-tight">
-          <span className="text-white">Vis</span>
-          <span className="vm-gradient-text">Match</span>
-        </span>
-      </Link>
+      {/* Logo — href resolved by session (/ for guests, /feed for authenticated) */}
+      <div className="mb-8 relative z-10">
+        <LogoLink size={34} textSize="text-xl" />
+      </div>
 
       {/* Content card */}
       <div className="w-full max-w-[400px] relative z-10">{children}</div>

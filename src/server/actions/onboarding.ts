@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 
 interface OnboardingData {
+  username: string;
   displayName: string;
   birthDate: string;
   gender: string;
@@ -19,21 +20,30 @@ interface OnboardingData {
   interests: string[];
   bio: string;
   city: string;
+  country: string;
+  prefGenders: string[];
+  prefAgeMin: number;
+  prefAgeMax: number;
+  prefBodyTypes: string[];
+  prefHairColors: string[];
 }
 
 export async function saveProfile(data: OnboardingData) {
   const session = await auth();
   if (!session?.user?.id) return { error: "Не авторизован" };
 
-  const username = generateUsername(data.displayName);
+  // Validate that user exists in DB (guards against stale session)
+  const userExists = await db.user.findUnique({ where: { id: session.user.id } });
+  if (!userExists) return { error: "Пользователь не найден. Попробуй войти заново." };
 
   const existing = await db.profile.findUnique({ where: { userId: session.user.id } });
   if (existing) return { error: "Профиль уже создан" };
 
   // Ensure username is unique
-  let finalUsername = username;
-  const taken = await db.profile.findUnique({ where: { username } });
-  if (taken) finalUsername = `${username}${Math.floor(Math.random() * 9000) + 1000}`;
+  const baseUsername = data.username.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 20) || "user";
+  let finalUsername = baseUsername;
+  const taken = await db.profile.findUnique({ where: { username: baseUsername } });
+  if (taken) finalUsername = `${baseUsername}${Math.floor(Math.random() * 9000) + 1000}`;
 
   await db.profile.create({
     data: {
@@ -54,16 +64,14 @@ export async function saveProfile(data: OnboardingData) {
       interests: data.interests.join(","),
       bio: data.bio || null,
       city: data.city || null,
+      country: data.country || "RU",
+      prefGender: data.prefGenders.join(","),
+      prefAgeMin: data.prefAgeMin,
+      prefAgeMax: data.prefAgeMax,
+      prefBodyTypes: data.prefBodyTypes.join(","),
+      prefHairColors: data.prefHairColors.join(","),
     },
   });
 
   return { success: true };
-}
-
-function generateUsername(displayName: string) {
-  return displayName
-    .toLowerCase()
-    .replace(/\s+/g, "_")
-    .replace(/[^a-zа-яё0-9_]/gi, "")
-    .slice(0, 20) || "user";
 }

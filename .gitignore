@@ -13,6 +13,17 @@ out
 # Prisma generated
 /src/generated/prisma
 
+# Database (using Supabase in prod)
+prisma/dev.db
+prisma/dev.db-journal
+prisma/prisma/
+
+# User uploads (use cloud storage in prod)
+public/uploads/
+
+# TypeScript build info
+tsconfig.tsbuildinfo
+
 # OS
 .DS_Store
 Thumbs.db

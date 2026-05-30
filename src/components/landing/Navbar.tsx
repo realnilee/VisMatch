@@ -6,11 +6,11 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { LogoIcon } from "./LogoIcon";
 
+// Public nav links — only routes that exist for unauthenticated users
 const NAV_LINKS = [
-  { href: "/feed", label: "Знакомства" },
-  { href: "/messages", label: "Сообщения" },
-  { href: "/feed", label: "Пользователи" },
   { href: "/premium", label: "Премиум" },
+  { href: "/about",   label: "О нас" },
+  { href: "/support", label: "Поддержка" },
 ];
 
 export function Navbar() {
@@ -25,21 +25,23 @@ export function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-400 ${
+      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
         scrolled ? "vm-glass" : "bg-transparent"
       }`}
     >
+      {/* Same h-16 / max-w-7xl / px as AppNav for visual consistency */}
       <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between h-16">
-        {/* Logo */}
+
+        {/* Logo → / for public pages */}
         <Link href="/" className="flex items-center gap-2.5 shrink-0">
-          <LogoIcon size={30} />
+          <LogoIcon size={28} />
           <span className="text-[17px] font-bold tracking-tight select-none">
             <span className="text-white">Vis</span>
             <span className="vm-gradient-text">Match</span>
           </span>
         </Link>
 
-        {/* Desktop Links */}
+        {/* Desktop links */}
         <nav className="hidden md:flex items-center gap-7">
           {NAV_LINKS.map((l) => (
             <Link
@@ -72,7 +74,7 @@ export function Navbar() {
         <button
           className="md:hidden text-gray-400 hover:text-white p-1.5"
           onClick={() => setOpen((v) => !v)}
-          aria-label="Открыть меню"
+          aria-label="Меню"
         >
           {open ? <X size={20} /> : <Menu size={20} />}
         </button>
@@ -85,15 +87,15 @@ export function Navbar() {
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: "auto" }}
             exit={{ opacity: 0, height: 0 }}
-            transition={{ duration: 0.22 }}
-            className="md:hidden vm-glass border-t border-white/5 px-5 py-4 flex flex-col gap-1"
+            transition={{ duration: 0.2 }}
+            className="md:hidden vm-glass border-t border-white/[0.05] px-5 py-4 flex flex-col gap-1"
           >
             {NAV_LINKS.map((l) => (
               <Link
                 key={l.label}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className="text-gray-300 hover:text-white py-2.5 text-sm border-b border-white/5 last:border-0 transition-colors"
+                className="text-gray-300 hover:text-white py-2.5 text-sm border-b border-white/[0.05] last:border-0 transition-colors"
               >
                 {l.label}
               </Link>
@@ -101,7 +103,8 @@ export function Navbar() {
             <div className="flex gap-3 pt-3">
               <Link
                 href="/login"
-                className="flex-1 text-center py-2.5 border border-white/12 rounded-full text-sm text-gray-300 hover:border-white/25 transition-colors"
+                className="flex-1 text-center py-2.5 rounded-full text-sm text-gray-300 transition-colors"
+                style={{ border: "1px solid rgba(255,255,255,0.12)" }}
               >
                 Войти
               </Link>
