@@ -19,6 +19,11 @@ interface OnboardingData {
   lookingFor: string[];
   interests: string[];
   bio: string;
+  smoking?: string;
+  alcohol?: string;
+  sport?: string;
+  languages?: string[];
+  dayMode?: string;
   city: string;
   country: string;
   prefGenders: string[];
@@ -63,6 +68,11 @@ export async function saveProfile(data: OnboardingData) {
       lookingFor: data.lookingFor.join(","),
       interests: data.interests.join(","),
       bio: data.bio || null,
+      smoking: data.smoking || null,
+      alcohol: data.alcohol || null,
+      sport: data.sport || null,
+      languages: data.languages ? data.languages.join(",") : "",
+      dayMode: data.dayMode || null,
       city: data.city || null,
       country: data.country || "RU",
       prefGender: data.prefGenders.join(","),

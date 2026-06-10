@@ -31,6 +31,11 @@ interface FormData {
   lookingFor: string[];
   interests: string[];
   bio: string;
+  smoking: string;
+  alcohol: string;
+  sport: string;
+  languages: string[];
+  dayMode: string;
   prefGenders: string[];
   prefAgeMin: number;
   prefAgeMax: number;
@@ -60,6 +65,11 @@ const INITIAL: FormData = {
   lookingFor: [],
   interests: [],
   bio: "",
+  smoking: "",
+  alcohol: "",
+  sport: "",
+  languages: [],
+  dayMode: "",
   prefGenders: [],
   prefAgeMin: 18,
   prefAgeMax: 50,
@@ -88,6 +98,11 @@ const EYE_COLORS = [
 ];
 const ETHNICITIES = ["Европейская", "Азиатская", "Африканская", "Латинская", "Смешанная", "Другое"];
 const LOOKING_FOR = ["Общение", "Флирт", "Секс", "Отношения", "Дружба"];
+const SMOKING_OPTS = ["Нет", "Иногда", "Да"];
+const ALCOHOL_OPTS = ["Нет", "Иногда", "Да"];
+const SPORT_OPTS = ["Не занимаюсь", "Иногда", "Регулярно"];
+const DAYMODE_OPTS = ["Жаворонок", "Сова", "Зависит от дня"];
+const LANGUAGES = ["Русский", "Английский", "Украинский", "Немецкий", "Французский", "Испанский", "Итальянский", "Китайский"];
 const INTERESTS = [
   "Спорт", "Музыка", "Кино", "Путешествия", "Игры",
   "Кулинария", "Чтение", "Танцы", "Фото", "Мода",
@@ -373,6 +388,11 @@ export default function OnboardingPage() {
       lookingFor: form.lookingFor,
       interests: form.interests,
       bio: form.bio,
+      smoking: form.smoking,
+      alcohol: form.alcohol,
+      sport: form.sport,
+      languages: form.languages,
+      dayMode: form.dayMode,
       city: form.city,
       country: form.country,
       prefGenders: form.prefGenders,
@@ -703,6 +723,30 @@ export default function OnboardingPage() {
                       onFocus={(e) => (e.currentTarget.style.borderColor = "rgba(217,70,239,0.45)")}
                       onBlur={(e) => (e.currentTarget.style.borderColor = "rgba(255,255,255,0.08)")}
                     />
+                  </div>
+
+                  {/* Lifestyle — all optional, adds social depth */}
+                  <RadioGroup label="Курение (необязательно)" options={SMOKING_OPTS} value={form.smoking} onChange={(v) => set("smoking", v)} />
+                  <RadioGroup label="Алкоголь (необязательно)" options={ALCOHOL_OPTS} value={form.alcohol} onChange={(v) => set("alcohol", v)} />
+                  <RadioGroup label="Спорт (необязательно)" options={SPORT_OPTS} value={form.sport} onChange={(v) => set("sport", v)} />
+                  <RadioGroup label="Режим дня (необязательно)" options={DAYMODE_OPTS} value={form.dayMode} onChange={(v) => set("dayMode", v)} />
+                  <div>
+                    <p className="text-xs text-gray-400 mb-2">
+                      Языки <span className="text-gray-600">(необязательно)</span>
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {LANGUAGES.map((opt) => (
+                        <Chip
+                          key={opt}
+                          label={opt}
+                          selected={form.languages.includes(opt)}
+                          onClick={() => {
+                            const arr = form.languages;
+                            set("languages", arr.includes(opt) ? arr.filter((x) => x !== opt) : [...arr, opt]);
+                          }}
+                        />
+                      ))}
+                    </div>
                   </div>
                 </div>
               )}

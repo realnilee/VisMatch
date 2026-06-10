@@ -21,6 +21,7 @@ export default async function MatchesPage() {
 
   if (matches.length === 0) {
     return (
+      <div className="flex-1 overflow-y-auto overscroll-contain">
       <div className="max-w-md mx-auto px-4 py-16 flex flex-col items-center text-center gap-6">
         <div
           className="w-20 h-20 rounded-full flex items-center justify-center"
@@ -36,10 +37,12 @@ export default async function MatchesPage() {
           В ленту
         </Link>
       </div>
+      </div>
     );
   }
 
   return (
+    <div className="flex-1 overflow-y-auto overscroll-contain">
     <div className="max-w-md mx-auto px-4 py-6 pb-20 sm:pb-6">
       <h1 className="text-xl font-bold text-white mb-5">Мэтчи</h1>
       <div className="space-y-2">
@@ -122,6 +125,7 @@ export default async function MatchesPage() {
           );
         })}
       </div>
+    </div>
     </div>
   );
 }

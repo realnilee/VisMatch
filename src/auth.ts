@@ -3,6 +3,7 @@ import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { authConfig } from "./auth.config";
 import { db } from "@/lib/db";
+import { rateLimit } from "@/lib/rate-limit";
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -16,6 +17,10 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         const email = credentials?.email as string;
         const password = credentials?.password as string;
         if (!email || !password) return null;
+
+        // Brute-force protection: max 5 attempts per email per 15 minutes
+        const rl = rateLimit(`auth:${email.toLowerCase()}`, 5, 15 * 60_000);
+        if (!rl.ok) return null;
 
         const user = await db.user.findUnique({
           where: { email },

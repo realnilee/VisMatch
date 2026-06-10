@@ -159,7 +159,7 @@ export function ChatClient({ matchId, currentUserId, partner, initialMessages, h
   // On mobile also minus bottom nav (h-16 = 64px). This creates a self-contained
   // scroll container so the document never scrolls — only messages do.
   return (
-    <div className="flex flex-col overflow-hidden h-full" style={{ background: "#0A0A14" }}>
+    <div className="flex flex-col overflow-hidden h-full min-h-0" style={{ background: "#0A0A14" }}>
       {/* ── Chat header — always visible, never scrolls ── */}
       <div
         className="flex items-center gap-3 px-4 shrink-0 border-b"
@@ -172,7 +172,14 @@ export function ChatClient({ matchId, currentUserId, partner, initialMessages, h
         }}
       >
         <button
-          onClick={() => router.push("/matches")}
+          onClick={() => {
+            // router.back() if there's history, otherwise fall back to /matches
+            if (window.history.length > 1) {
+              router.back();
+            } else {
+              router.push("/matches");
+            }
+          }}
           className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-white/5 transition-colors text-gray-400 shrink-0"
         >
           <ArrowLeft size={18} />

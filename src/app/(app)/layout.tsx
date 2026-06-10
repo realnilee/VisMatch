@@ -10,7 +10,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (!session?.user) redirect("/login");
 
   return (
-    <div className="min-h-screen flex flex-col relative" style={{ backgroundColor: "#0A0A14" }}>
+    <div className="flex flex-col relative" style={{ backgroundColor: "#0A0A14", height: "100dvh" }}>
       {/* Ambient glow */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <div style={{
@@ -29,7 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
 
       {/* Header — same h-16 as public Navbar, same max-w-7xl, same px */}
-      <header className="vm-glass sticky top-0 z-50">
+      <header className="vm-glass sticky top-0 z-40">
         <div className="max-w-7xl mx-auto px-5 sm:px-8 flex items-center justify-between h-16">
           {/* LogoLink: server component, resolves href based on session */}
           <LogoLink size={28} textSize="text-[17px]" />
@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
       {/* Main — flex-1 so children can use h-full for full-height layouts (chat).
           overflow:hidden prevents document scroll when child controls its own scroll. */}
-      <main className="flex-1 relative z-10 flex flex-col overflow-hidden">{children}</main>
+      <main className="flex-1 min-h-0 relative z-10 flex flex-col overflow-hidden">{children}</main>
 
       {/* Compact footer — matches public footer brand language */}
       <div className="relative z-10 sm:block hidden">

@@ -166,8 +166,7 @@ export function RouletteClient({ currentUserId, livekitUrl }: Props) {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.25 }}
               onClick={startSearch}
-              className="w-full py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-2.5 transition-all active:scale-95"
-              style={{ background: "linear-gradient(135deg, #D946EF, #8B5CF6)", boxShadow: "0 0 30px rgba(217,70,239,0.35)" }}
+              className="vm-gradient-btn w-full py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-2.5"
             >
               <Video size={20} />
               {stage === "partner_left" ? "Найти следующего" : "Начать"}
@@ -206,8 +205,7 @@ export function RouletteClient({ currentUserId, livekitUrl }: Props) {
             <p className="text-gray-500 text-sm mt-1">Применяем твои фильтры</p>
           </div>
           <button onClick={cancelSearch}
-            className="px-5 py-2 rounded-full text-sm text-gray-400 hover:text-white transition-colors"
-            style={{ border: "1px solid rgba(255,255,255,0.1)" }}>
+            className="vm-btn-ghost px-5 py-2 rounded-full text-sm">
             Отмена
           </button>
         </div>
@@ -422,8 +420,7 @@ function RouletteRoom({ partner, onNext, onEnd }: RouletteRoomProps) {
             </button>
 
             <button onClick={onNext}
-              className="flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-white transition-all active:scale-95"
-              style={{ background: "linear-gradient(135deg,#D946EF,#8B5CF6)", boxShadow: "0 0 25px rgba(217,70,239,0.4)" }}>
+              className="vm-gradient-btn flex items-center gap-2 px-6 py-3.5 rounded-2xl font-bold text-white">
               <SkipForward size={18} />
               Дальше
             </button>
@@ -440,8 +437,7 @@ function RouletteRoom({ partner, onNext, onEnd }: RouletteRoomProps) {
 
           <div className="flex items-center justify-center gap-3 mt-3">
             <button onClick={onEnd}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium transition-all active:scale-90"
-              style={{ background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.35)", color: "#f87171" }}>
+              className="vm-btn-danger flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium">
               <PhoneOff size={14} />
               Завершить
             </button>
@@ -511,8 +507,8 @@ function RouletteRoom({ partner, onNext, onEnd }: RouletteRoomProps) {
 function RulesModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.75)" }} onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4"
+      style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }} onClick={onClose}>
       <div className="w-full max-w-lg max-h-[80vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl"
         style={{ background: "#0D0D1A", border: "1px solid rgba(255,255,255,0.08)" }}
         onClick={(e) => e.stopPropagation()}>

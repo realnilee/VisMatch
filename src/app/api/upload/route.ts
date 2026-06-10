@@ -1,8 +1,8 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { uploadPhoto } from "@/lib/storage";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
-import { writeFile, mkdir } from "fs/promises";
-import path from "path";
 
 export async function POST(req: NextRequest) {
   const session = await auth();
@@ -10,8 +10,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Rate limit: max 20 uploads per minute per user
+  const rl = rateLimit(`upload:${session.user.id}`, 20, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Слишком много загрузок. Подождите." }, { status: 429 });
+  }
+
   const { searchParams } = req.nextUrl;
-  // mode=onboarding → replace all photos; mode=append (default) → add to existing
   const mode = searchParams.get("mode") ?? "append";
 
   const formData = await req.formData();
@@ -21,7 +26,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "No files" }, { status: 400 });
   }
 
-  // Validate file types and size
+  // Validate types and size
   for (const file of files) {
     const ext = (file.name.split(".").pop() ?? "").toLowerCase();
     if (!["jpg", "jpeg", "png", "webp"].includes(ext)) {
@@ -32,22 +37,17 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const uploadDir = path.join(process.cwd(), "public", "uploads");
-  await mkdir(uploadDir, { recursive: true });
-
+  // Upload all files to Supabase Storage
   const urls: string[] = [];
-
   for (const file of files) {
     const ext = (file.name.split(".").pop() ?? "jpg").toLowerCase();
-    const filename = `${session.user.id}-${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
-    const filePath = path.join(uploadDir, filename);
     const buffer = Buffer.from(await file.arrayBuffer());
-    await writeFile(filePath, buffer);
-    urls.push(`/uploads/${filename}`);
+    const url = await uploadPhoto(session.user.id, buffer, ext);
+    urls.push(url);
   }
 
   if (mode === "onboarding") {
-    // Onboarding: replace all existing photos with new ones
+    // Replace all existing photos
     await db.photo.deleteMany({ where: { userId: session.user.id } });
     await db.photo.createMany({
       data: urls.map((url, i) => ({
@@ -58,13 +58,12 @@ export async function POST(req: NextRequest) {
         order: i,
       })),
     });
-    // Set avatar to first photo
     await db.profile.update({
       where: { userId: session.user.id },
       data: { avatarUrl: urls[0] },
     });
   } else {
-    // Profile: append to existing photos (up to 6 total)
+    // Append to existing (max 6 total)
     const existing = await db.photo.findMany({
       where: { userId: session.user.id },
       orderBy: { order: "asc" },
@@ -84,7 +83,6 @@ export async function POST(req: NextRequest) {
         order: nextOrder + i,
       })),
     });
-    // Set avatar if none exists
     if (!existing.some((p) => p.isMain)) {
       await db.profile.update({
         where: { userId: session.user.id },

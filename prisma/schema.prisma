@@ -73,6 +73,13 @@ model Profile {
   lookingFor String @default("")
   interests  String @default("")
 
+  // Lifestyle (optional, shown on profile)
+  smoking   String? // "Нет" | "Иногда" | "Да"
+  alcohol   String? // "Нет" | "Иногда" | "Да"
+  sport     String? // "Не занимаюсь" | "Иногда" | "Регулярно"
+  languages String @default("") // comma-separated
+  dayMode   String? // "Жаворонок" | "Сова" | "Зависит от дня"
+
   // Location
   occupation String?
   city       String?
@@ -90,6 +97,7 @@ model Profile {
   isOnline   Boolean   @default(false)
   lastSeen   DateTime?
   avatarUrl  String?
+  coverUrl   String?   // hero cover image (separate from avatar)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

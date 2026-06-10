@@ -3,6 +3,8 @@
 import { motion, useMotionValue, useTransform, PanInfo } from "motion/react";
 import { Heart, X, MapPin, Zap, Star, ExternalLink } from "lucide-react";
 import Link from "next/link";
+import { PlanBadge } from "@/components/shared/PlanBadge";
+import type { Plan } from "@/lib/profile-utils";
 
 export type FeedCard = {
   userId: string;
@@ -21,6 +23,10 @@ export type FeedCard = {
   interests: string[];
   lookingFor: string[];
   matchScore: number;
+  plan: Plan;
+  isOnline: boolean;
+  isNew: boolean;
+  mutualInterests: number;
 };
 
 type Props = {
@@ -121,11 +127,22 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
         </div>
       </div>
 
-      {/* Online dot (decorative) */}
-      <div className="absolute top-4 right-4 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full backdrop-blur-sm text-xs text-gray-300"
-        style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.08)" }}>
-        <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-        онлайн
+      {/* Status signals — top right */}
+      <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5">
+        {card.plan !== "FREE" && card.plan !== "LITE" && <PlanBadge plan={card.plan} size="md" />}
+        {card.isOnline && (
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-sm text-xs text-gray-200"
+            style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(74,222,128,0.3)" }}>
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+            онлайн
+          </div>
+        )}
+        {!card.isOnline && card.isNew && (
+          <div className="px-2.5 py-1 rounded-full backdrop-blur-sm text-[11px] font-medium"
+            style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(74,222,128,0.3)", color: "#4ade80" }}>
+            ✦ Новый
+          </div>
+        )}
       </div>
 
       {/* LIKE stamp */}
@@ -165,6 +182,11 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
             {card.city && (
               <p className="text-gray-300 text-sm flex items-center gap-1 mt-0.5">
                 <MapPin size={12} className="opacity-70" /> {card.city}
+              </p>
+            )}
+            {card.mutualInterests > 0 && (
+              <p className="text-fuchsia-300 text-xs mt-1 font-medium">
+                ✦ {card.mutualInterests} общих {card.mutualInterests === 1 ? "интерес" : card.mutualInterests < 5 ? "интереса" : "интересов"}
               </p>
             )}
           </div>

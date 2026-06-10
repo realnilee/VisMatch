@@ -2,6 +2,7 @@
 
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { deleteUserFolder } from "@/lib/storage";
 
 interface ProfileUpdateData {
   displayName: string;
@@ -13,6 +14,11 @@ interface ProfileUpdateData {
   eyeColor: string;
   lookingFor: string[];
   interests: string[];
+  smoking?: string;
+  alcohol?: string;
+  sport?: string;
+  languages?: string[];
+  dayMode?: string;
 }
 
 export async function updateProfile(data: ProfileUpdateData) {
@@ -31,6 +37,11 @@ export async function updateProfile(data: ProfileUpdateData) {
       eyeColor: data.eyeColor || null,
       lookingFor: data.lookingFor.join(","),
       interests: data.interests.join(","),
+      smoking: data.smoking || null,
+      alcohol: data.alcohol || null,
+      sport: data.sport || null,
+      languages: data.languages ? data.languages.join(",") : undefined,
+      dayMode: data.dayMode || null,
     },
   });
 
@@ -41,8 +52,11 @@ export async function deleteAccount() {
   const session = await auth();
   if (!session?.user?.id) return { error: "Не авторизован" };
 
-  // PostgreSQL onDelete: Cascade handles all related records automatically
-  await db.user.delete({ where: { id: session.user.id } });
+  const userId = session.user.id;
+
+  // Clean up Storage photos first (best-effort), then cascade-delete the user.
+  await deleteUserFolder(userId);
+  await db.user.delete({ where: { id: userId } });
 
   return { success: true };
 }

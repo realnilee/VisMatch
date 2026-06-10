@@ -22,6 +22,15 @@ export const metadata: Metadata = {
   keywords: ["знакомства", "чат рулетка", "сайт знакомств", "18+"],
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  // On Android Chrome: keyboard shrinks the visual viewport so the input stays visible.
+  // On iOS Safari this is ignored but iOS handles it well with safe-area-inset-bottom.
+  interactiveWidget: "resizes-content",
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className={`${inter.variable} ${montserrat.variable}`}>

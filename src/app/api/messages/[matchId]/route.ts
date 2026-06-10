@@ -1,6 +1,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { pusherServer, chatChannel, messageEvent, readEvent } from "@/lib/pusher-server";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 
 // Verify the session user is part of the match
@@ -81,6 +82,12 @@ export async function POST(
 ) {
   const session = await auth();
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  // Spam protection: max 30 messages per minute per user
+  const rl = rateLimit(`msg:${session.user.id}`, 30, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Слишком много сообщений. Подождите немного." }, { status: 429 });
+  }
 
   const { matchId } = await params;
   const match = await verifyMatchAccess(session.user.id, matchId);

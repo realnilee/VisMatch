@@ -23,8 +23,12 @@ export function SwipeStack({ initialCards, filters }: Props) {
     setLoading(true);
     const params = new URLSearchParams(filters);
     fetch(`/api/feed?${params}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error(`${r.status}`);
+        return r.json();
+      })
       .then((data) => setCards(data.cards ?? []))
+      .catch(() => setCards([]))
       .finally(() => setLoading(false));
   }, [filters]);
 
@@ -61,7 +65,7 @@ export function SwipeStack({ initialCards, filters }: Props) {
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-[540px] gap-4">
+      <div className="flex flex-col items-center justify-center h-full sm:h-[540px] gap-4">
         <div className="relative w-12 h-12">
           <div className="absolute inset-0 rounded-full border-2 border-fuchsia-500/20" />
           <div className="absolute inset-0 rounded-full border-2 border-fuchsia-500 border-t-transparent animate-spin" />
@@ -73,7 +77,7 @@ export function SwipeStack({ initialCards, filters }: Props) {
 
   if (cards.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center h-[540px] gap-5 text-center px-6">
+      <div className="flex flex-col items-center justify-center h-full sm:h-[540px] gap-5 text-center px-6">
         <div className="w-20 h-20 rounded-full flex items-center justify-center"
           style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.15), rgba(139,92,246,0.15))", border: "1px solid rgba(217,70,239,0.3)" }}>
           <Sparkles size={32} className="text-fuchsia-400" />
@@ -86,12 +90,15 @@ export function SwipeStack({ initialCards, filters }: Props) {
           onClick={() => {
             setLoading(true);
             fetch("/api/feed")
-              .then((r) => r.json())
+              .then((r) => {
+                if (!r.ok) throw new Error(`${r.status}`);
+                return r.json();
+              })
               .then((d) => setCards(d.cards ?? []))
+              .catch(() => setCards([]))
               .finally(() => setLoading(false));
           }}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium text-gray-300 transition-all hover:text-white"
-          style={{ background: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.1)" }}
+          className="vm-btn-ghost flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-medium"
         >
           <RefreshCw size={14} />
           Обновить
@@ -101,8 +108,8 @@ export function SwipeStack({ initialCards, filters }: Props) {
   }
 
   return (
-    <div className="relative">
-      <div className="relative w-full h-[540px]">
+    <div className="relative h-full sm:h-auto flex flex-col sm:block">
+      <div className="relative w-full h-full sm:h-[540px]">
         <AnimatePresence>
           {cards.slice(0, 3).map((card, i) => (
             <SwipeCard
@@ -129,7 +136,7 @@ export function SwipeStack({ initialCards, filters }: Props) {
       <AnimatePresence>
         {matchToast && (
           <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            className="fixed inset-0 z-[90] flex items-center justify-center p-4"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}

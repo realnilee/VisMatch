@@ -45,8 +45,10 @@ export function AppNavLinks() {
         })}
       </nav>
 
-      {/* Mobile bottom nav */}
-      <nav className="sm:hidden fixed bottom-0 left-0 right-0 z-50 vm-glass border-t border-white/[0.06] flex">
+      {/* Mobile bottom nav — hidden on chat pages so it doesn't cover the input */}
+      <nav className={`sm:hidden fixed bottom-0 left-0 right-0 z-40 vm-glass border-t border-white/[0.06] flex transition-transform duration-200 ${
+        /^\/matches\/.+/.test(pathname) ? "translate-y-full pointer-events-none" : ""
+      }`}>
         {NAV.map(({ href, icon: Icon, label }) => {
           const active = isActive(href);
           return (

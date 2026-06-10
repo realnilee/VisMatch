@@ -23,6 +23,7 @@ const FAKE_USERS = [
     bio: "Люблю спорт и путешествия. Ищу интересного человека для общения и не только 😏",
     city: "Москва",
     country: "RU",
+    plan: "VIP",
   },
   {
     email: "masha.v@example.com",
@@ -43,6 +44,7 @@ const FAKE_USERS = [
     bio: "Студентка, фотограф-любитель. Обожаю кино и моду 🎬✨",
     city: "Санкт-Петербург",
     country: "RU",
+    plan: "PLUS",
   },
   {
     email: "kate.z@example.com",
@@ -150,7 +152,23 @@ async function main() {
       },
     });
 
-    console.log(`Created: ${u.displayName} (${u.email})`);
+    // Optional premium subscription for visual testing of badges
+    const plan = (u as { plan?: string }).plan;
+    if (plan && plan !== "FREE") {
+      const end = new Date();
+      end.setMonth(end.getMonth() + 1);
+      await db.subscription.create({
+        data: {
+          userId: user.id,
+          plan: plan as "LITE" | "PLUS" | "VIP",
+          startDate: new Date(),
+          endDate: end,
+          isActive: true,
+        },
+      });
+    }
+
+    console.log(`Created: ${u.displayName} (${u.email})${plan && plan !== "FREE" ? ` [${plan}]` : ""}`);
   }
 
   // Admin account

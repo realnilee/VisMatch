@@ -10,6 +10,28 @@
   --vm-surface: #13131F;
   --vm-primary: #D946EF;
   --vm-secondary: #8B5CF6;
+
+  /* ─── Z-index scale ─────────────────────────────────────────────────
+   * Never use arbitrary values outside this scale.
+   * background decorations : 0
+   * page content            : 10
+   * sticky elements         : 20
+   * header / navbar         : 40
+   * dropdowns / drawers     : 50
+   * modal overlay           : 60
+   * modal content           : 70
+   * fullscreen lightbox     : 80
+   * toast / alerts          : 90
+   * ─────────────────────────────────────────────────────────────────── */
+  --z-bg:        0;
+  --z-content:   10;
+  --z-sticky:    20;
+  --z-header:    40;
+  --z-dropdown:  50;
+  --z-modal-overlay: 60;
+  --z-modal:     70;
+  --z-lightbox:  80;
+  --z-toast:     90;
 }
 
 *,
@@ -22,12 +44,18 @@
 
 html {
   scroll-behavior: smooth;
+  /* Fill the full visual viewport on mobile — prevents rubber-band on the root */
+  height: 100%;
 }
 
 body {
   background-color: var(--vm-bg);
   color: #F8F8FF;
   font-family: var(--font-inter);
+  /* Prevent overscroll glow/bounce on the body itself */
+  overscroll-behavior: none;
+  min-height: 100%;
+  min-height: 100dvh;
 }
 
 h1,
@@ -61,19 +89,141 @@ h6 {
 @utility vm-gradient-btn {
   background: linear-gradient(135deg, #D946EF 0%, #8B5CF6 100%);
   box-shadow: 0 0 28px rgba(217, 70, 239, 0.32), 0 4px 16px rgba(0, 0, 0, 0.4);
-  transition: box-shadow 0.3s ease, opacity 0.2s ease, transform 0.15s ease;
+  transition: box-shadow 0.25s ease, opacity 0.18s ease, transform 0.15s ease;
 
   &:hover {
-    box-shadow: 0 0 48px rgba(217, 70, 239, 0.52), 0 4px 24px rgba(0, 0, 0, 0.4);
-    opacity: 0.93;
+    box-shadow: 0 0 52px rgba(217, 70, 239, 0.58), 0 4px 24px rgba(0, 0, 0, 0.4);
+    transform: scale(1.025);
+    opacity: 0.92;
+  }
+
+  &:active {
+    transform: scale(0.96);
+    box-shadow: 0 0 20px rgba(217, 70, 239, 0.3), 0 2px 8px rgba(0, 0, 0, 0.4);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(217, 70, 239, 0.7);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    transform: none;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+}
+
+/* Ghost button — subtle glass, fuchsia hover glow */
+@utility vm-btn-ghost {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #9ca3af;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease,
+              box-shadow 0.2s ease, transform 0.15s ease;
+
+  &:hover {
+    background: rgba(217, 70, 239, 0.1);
+    border-color: rgba(217, 70, 239, 0.35);
+    color: #f0abfc;
+    box-shadow: 0 0 18px rgba(217, 70, 239, 0.15);
+    transform: scale(1.02);
   }
 
   &:active {
     transform: scale(0.97);
+    background: rgba(217, 70, 239, 0.15);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(217, 70, 239, 0.6);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    transform: none;
+    cursor: not-allowed;
+  }
+}
+
+/* Danger button — red hover */
+@utility vm-btn-danger {
+  background: rgba(239, 68, 68, 0.07);
+  border: 1px solid rgba(239, 68, 68, 0.22);
+  color: #f87171;
+  transition: background 0.2s ease, border-color 0.2s ease,
+              box-shadow 0.2s ease, transform 0.15s ease;
+
+  &:hover {
+    background: rgba(239, 68, 68, 0.15);
+    border-color: rgba(239, 68, 68, 0.5);
+    box-shadow: 0 0 16px rgba(239, 68, 68, 0.2);
+    transform: scale(1.02);
+  }
+
+  &:active {
+    transform: scale(0.97);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(239, 68, 68, 0.6);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    transform: none;
+    cursor: not-allowed;
+  }
+}
+
+/* Filter toggle — active state has fuchsia tint */
+@utility vm-btn-filter {
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease,
+              box-shadow 0.2s ease, transform 0.15s ease;
+
+  &:hover {
+    box-shadow: 0 0 16px rgba(217, 70, 239, 0.2);
+    transform: scale(1.03);
+  }
+
+  &:active {
+    transform: scale(0.96);
+  }
+
+  &:focus-visible {
+    outline: 2px solid rgba(217, 70, 239, 0.6);
+    outline-offset: 2px;
   }
 }
 
 @utility vm-divider {
   background: linear-gradient(90deg, transparent, rgba(217, 70, 239, 0.35), rgba(139, 92, 246, 0.35), transparent);
   height: 1px;
+}
+
+/* VIP avatar ring — slow rotating glow */
+.vm-vip-ring {
+  animation: vm-vip-spin 4s linear infinite;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+}
+
+@keyframes vm-vip-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* VIP badge — subtle pulse */
+.vm-vip-badge {
+  animation: vm-vip-pulse 2.2s ease-in-out infinite;
+}
+
+@keyframes vm-vip-pulse {
+  0%, 100% { box-shadow: 0 0 0 rgba(245, 158, 11, 0); }
+  50%      { box-shadow: 0 0 14px rgba(245, 158, 11, 0.55); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vm-vip-ring, .vm-vip-badge { animation: none; }
 }

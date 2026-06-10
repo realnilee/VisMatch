@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { pusherServer, rouletteChannel, matchFoundEvent } from "@/lib/pusher-server";
 import { createRoomToken, generateRoomName } from "@/lib/livekit";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 
 // POST /api/roulette/join
@@ -11,6 +12,12 @@ export async function POST(req: NextRequest) {
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const userId = session.user.id;
+
+  // Abuse protection: max 20 join/skip actions per minute (prevents rapid-skip abuse)
+  const rl = rateLimit(`roulette:${userId}`, 20, 60_000);
+  if (!rl.ok) {
+    return NextResponse.json({ error: "Слишком быстро. Подождите немного." }, { status: 429 });
+  }
   const body = await req.json().catch(() => ({}));
   const filters = body.filters ?? {};
 

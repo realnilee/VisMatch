@@ -41,30 +41,45 @@ export function FeedClient({ initialCards }: Props) {
   }, []);
 
   return (
-    <div className="max-w-md mx-auto px-4 py-6 pb-24 sm:pb-6">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl flex items-center justify-center"
-            style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.25), rgba(139,92,246,0.25))", border: "1px solid rgba(217,70,239,0.3)" }}>
-            <Flame size={16} className="text-fuchsia-400" />
+    /*
+     * Mobile: h-full + overflow-hidden = lenta ne skrolitsya kak stranica.
+     * Karochki nahodatsya vnutri ogranichenogo kontejnera.
+     * Desktop: obichniy scroll s max-w-md centrovkoj.
+     *
+     * pb-16 (bottom nav height) only on mobile so cards aren't hidden under the nav.
+     */
+    <div className="h-full overflow-hidden flex flex-col sm:block sm:h-auto sm:overflow-visible">
+      {/* ── Inner container — centered, padding accounts for mobile nav ── */}
+      <div className="flex-1 min-h-0 flex flex-col sm:block max-w-md mx-auto w-full px-4 pt-4 sm:py-6 pb-0 sm:pb-6"
+        style={{ paddingBottom: "calc(4rem + env(safe-area-inset-bottom, 0px))" }}
+      >
+        {/* Header row */}
+        <div className="flex items-center justify-between mb-4 sm:mb-6 shrink-0">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-xl flex items-center justify-center"
+              style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.25), rgba(139,92,246,0.25))", border: "1px solid rgba(217,70,239,0.3)" }}>
+              <Flame size={16} className="text-fuchsia-400" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-white leading-none">Лента</h1>
+              <p className="text-gray-600 text-[11px] mt-0.5">свайп → лайк · ← пропуск · ↑ супер</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg font-bold text-white leading-none">Лента</h1>
-            <p className="text-gray-600 text-[11px] mt-0.5">свайп → лайк · ← пропуск · ↑ супер</p>
+          <div className="flex items-center gap-2">
+            {activeCount > 0 && (
+              <span className="text-[11px] text-fuchsia-400 font-semibold">
+                {activeCount} фильтр{activeCount === 1 ? "" : activeCount < 5 ? "а" : "ов"}
+              </span>
+            )}
+            <FeedFilters onChange={handleFilterChange} />
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {activeCount > 0 && (
-            <span className="text-[11px] text-fuchsia-400 font-semibold">
-              {activeCount} фильтр{activeCount === 1 ? "" : activeCount < 5 ? "а" : "ов"}
-            </span>
-          )}
-          <FeedFilters onChange={handleFilterChange} />
+
+        {/* SwipeStack — takes remaining vertical space on mobile */}
+        <div className="flex-1 min-h-0 sm:block">
+          <SwipeStack initialCards={initialCards} filters={filterParams} />
         </div>
       </div>
-
-      <SwipeStack initialCards={initialCards} filters={filterParams} />
     </div>
   );
 }
