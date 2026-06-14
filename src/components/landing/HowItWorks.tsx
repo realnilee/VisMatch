@@ -30,10 +30,8 @@ export function HowItWorks() {
       className="py-24 px-5 sm:px-8 relative"
       style={{ backgroundColor: "#0D0D1E" }}
     >
-      <div className="vm-divider absolute top-0 left-0 right-0" />
-      <div className="vm-divider absolute bottom-0 left-0 right-0" />
 
-      <div className="max-w-5xl mx-auto">
+<div className="max-w-5xl mx-auto">
 
         <motion.div
           className="text-center mb-16"
@@ -48,17 +46,7 @@ export function HowItWorks() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-10 md:gap-8 relative">
 
-          {/* Connecting line between steps */}
-          <div
-            className="hidden md:block absolute top-10 h-px"
-            style={{
-              left: "calc(33.33% - 24px)",
-              right: "calc(33.33% - 24px)",
-              background: "linear-gradient(90deg, rgba(217,70,239,0.35), rgba(139,92,246,0.35))",
-            }}
-          />
-
-          {STEPS.map(({ icon: Icon, title, desc }, i) => (
+{STEPS.map(({ icon: Icon, title, desc }, i) => (
             <motion.div
               key={title}
               className="flex flex-col items-center text-center"

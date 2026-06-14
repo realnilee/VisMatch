@@ -1,6 +1,15 @@
 import { db } from "@/lib/db";
 import { resolvePlan, isNewUser, type Plan } from "@/lib/profile-utils";
-import type { Profile } from "@prisma/client";
+
+type MyProfile = {
+  userId: string;
+  interests: string;
+  prefGender: string;
+  prefBodyTypes: string;
+  prefHairColors: string;
+  prefAgeMin: number;
+  prefAgeMax: number;
+};
 
 export type FeedFilters = {
   genders?: string[];
@@ -43,15 +52,9 @@ export type FeedCardData = {
 // Used by both the feed page (SSR) and /api/feed (filter refetch).
 export async function buildFeedCards(
   userId: string,
-  myProfile: Profile,
+  myProfile: MyProfile,
   filters: FeedFilters
 ): Promise<FeedCardData[]> {
-  const alreadyLiked = await db.like.findMany({
-    where: { fromUserId: userId },
-    select: { toUserId: true },
-  });
-  const excludeIds = new Set([userId, ...alreadyLiked.map((l) => l.toUserId)]);
-
   const ageMin = filters.ageMin ?? 18;
   const ageMax = filters.ageMax ?? 80;
   const now = new Date();
@@ -62,7 +65,11 @@ export async function buildFeedCards(
 
   const profiles = await db.profile.findMany({
     where: {
-      userId: { notIn: [...excludeIds] },
+      userId: { not: userId },
+      // Exclude already-liked users via subquery instead of loading all likes into memory
+      user: {
+        likesReceived: { none: { fromUserId: userId } },
+      },
       birthDate: { gte: minBirth, lte: maxBirth },
       ...(filters.genders?.length ? { gender: { in: filters.genders } } : {}),
       ...(filters.bodyTypes?.length ? { bodyType: { in: filters.bodyTypes } } : {}),
@@ -74,7 +81,23 @@ export async function buildFeedCards(
     },
     take: 20,
     orderBy: { createdAt: "desc" },
-    include: {
+    select: {
+      userId: true,
+      displayName: true,
+      username: true,
+      birthDate: true,
+      city: true,
+      gender: true,
+      bodyType: true,
+      hairColor: true,
+      eyeColor: true,
+      hasTattoos: true,
+      hasPiercings: true,
+      bio: true,
+      avatarUrl: true,
+      interests: true,
+      lookingFor: true,
+      isOnline: true,
       user: {
         select: {
           createdAt: true,
@@ -132,4 +155,63 @@ export async function buildFeedCards(
   });
 
   return cards;
+}
+
+/** Feed for unauthenticated guests — shows real profiles, no personalisation */
+export async function buildGuestFeedCards(): Promise<FeedCardData[]> {
+  const profiles = await db.profile.findMany({
+    take: 20,
+    orderBy: { createdAt: "desc" },
+    select: {
+      userId: true,
+      displayName: true,
+      username: true,
+      birthDate: true,
+      city: true,
+      gender: true,
+      bodyType: true,
+      hairColor: true,
+      eyeColor: true,
+      hasTattoos: true,
+      hasPiercings: true,
+      bio: true,
+      avatarUrl: true,
+      interests: true,
+      lookingFor: true,
+      isOnline: true,
+      user: {
+        select: {
+          createdAt: true,
+          subscription: { select: { plan: true, isActive: true, endDate: true } },
+        },
+      },
+    },
+  });
+
+  return profiles.map((p) => {
+    const age = Math.floor((Date.now() - new Date(p.birthDate).getTime()) / (1000 * 60 * 60 * 24 * 365.25));
+    const plan = resolvePlan(p.user.subscription);
+    return {
+      userId: p.userId,
+      displayName: p.displayName,
+      username: p.username,
+      age,
+      city: p.city,
+      gender: p.gender,
+      bodyType: p.bodyType,
+      hairColor: p.hairColor,
+      eyeColor: p.eyeColor,
+      hasTattoos: p.hasTattoos,
+      hasPiercings: p.hasPiercings,
+      bio: p.bio,
+      avatarUrl: p.avatarUrl,
+      interests: p.interests.split(",").filter(Boolean),
+      lookingFor: p.lookingFor.split(",").filter(Boolean),
+      matchScore: 0,
+      plan,
+      isOnline: p.isOnline,
+      isNew: isNewUser(p.user.createdAt),
+      mutualInterests: 0,
+    };
+  });
 }

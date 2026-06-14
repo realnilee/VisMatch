@@ -6,9 +6,9 @@ import { FeedFilters, FilterState } from "./FeedFilters";
 import { FeedCard } from "./SwipeCard";
 import { Flame } from "lucide-react";
 
-type Props = { initialCards: FeedCard[] };
+type Props = { initialCards: FeedCard[]; isGuest?: boolean };
 
-export function FeedClient({ initialCards }: Props) {
+export function FeedClient({ initialCards, isGuest = false }: Props) {
   const [filterParams, setFilterParams] = useState<Record<string, string>>({});
   const [activeCount, setActiveCount] = useState(0);
 
@@ -77,7 +77,7 @@ export function FeedClient({ initialCards }: Props) {
 
         {/* SwipeStack — takes remaining vertical space on mobile */}
         <div className="flex-1 min-h-0 sm:block">
-          <SwipeStack initialCards={initialCards} filters={filterParams} />
+          <SwipeStack initialCards={initialCards} filters={filterParams} isGuest={isGuest} />
         </div>
       </div>
     </div>

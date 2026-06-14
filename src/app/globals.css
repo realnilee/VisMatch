@@ -204,14 +204,14 @@ h6 {
   height: 1px;
 }
 
-/* VIP avatar ring — slow rotating glow */
+/* VIP avatar ring — rotating gradient + pulse glow */
 .vm-vip-ring {
-  animation: vm-vip-spin 4s linear infinite;
-  box-shadow: 0 0 12px rgba(245, 158, 11, 0.5);
+  animation: vm-ring-spin 3s linear infinite, vm-vip-pulse 2.2s ease-in-out infinite;
 }
 
-@keyframes vm-vip-spin {
-  to { transform: rotate(360deg); }
+/* PLUS avatar ring — slower spin, purple glow */
+.vm-plus-ring {
+  animation: vm-ring-spin 4s linear infinite, vm-plus-pulse 2.5s ease-in-out infinite;
 }
 
 /* VIP badge — subtle pulse */
@@ -219,11 +219,21 @@ h6 {
   animation: vm-vip-pulse 2.2s ease-in-out infinite;
 }
 
+@keyframes vm-ring-spin {
+  0%   { filter: hue-rotate(0deg); }
+  100% { filter: hue-rotate(360deg); }
+}
+
 @keyframes vm-vip-pulse {
-  0%, 100% { box-shadow: 0 0 0 rgba(245, 158, 11, 0); }
-  50%      { box-shadow: 0 0 14px rgba(245, 158, 11, 0.55); }
+  0%, 100% { box-shadow: 0 0 6px rgba(245, 158, 11, 0.3); }
+  50%      { box-shadow: 0 0 18px rgba(245, 158, 11, 0.65); }
+}
+
+@keyframes vm-plus-pulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(217, 70, 239, 0.25); }
+  50%      { box-shadow: 0 0 14px rgba(217, 70, 239, 0.55); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .vm-vip-ring, .vm-vip-badge { animation: none; }
+  .vm-vip-ring, .vm-plus-ring, .vm-vip-badge { animation: none; }
 }

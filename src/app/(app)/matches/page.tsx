@@ -1,19 +1,67 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { redirect } from "next/navigation";
-import { Heart, MessageCircle } from "lucide-react";
+import { Heart, MessageCircle, UserPlus, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 export default async function MatchesPage() {
   const session = await auth();
-  if (!session?.user?.id) redirect("/login");
+
+  if (!session?.user?.id) {
+    return (
+      <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="max-w-md mx-auto px-4 py-16 flex flex-col items-center text-center gap-6">
+          <div
+            className="w-20 h-20 rounded-full flex items-center justify-center"
+            style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.2), rgba(139,92,246,0.2))", border: "1px solid rgba(217,70,239,0.3)" }}
+          >
+            <Heart size={32} className="text-fuchsia-400" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white mb-2">Зарегистрируйтесь, чтобы получать мэтчи</h1>
+            <p className="text-gray-400 text-sm leading-relaxed">
+              Лайкайте анкеты в ленте — когда лайкнут в ответ,<br />мэтч появится здесь
+            </p>
+          </div>
+          <ul className="w-full max-w-xs space-y-2 text-left">
+            {["Ставь лайки и получай мэтчи", "Суперлайки для особенных", "Реальный чат без ограничений"].map((p) => (
+              <li key={p} className="flex items-center gap-2.5 text-sm text-gray-300">
+                <Sparkles size={13} className="text-fuchsia-400 shrink-0" />
+                {p}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-2.5 w-full max-w-xs">
+            <Link
+              href="/register"
+              className="vm-gradient-btn w-full py-3.5 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2"
+            >
+              <UserPlus size={16} />
+              Зарегистрироваться
+            </Link>
+            <Link
+              href="/login"
+              className="w-full py-3 rounded-2xl text-gray-400 text-sm font-medium text-center transition-colors hover:text-white"
+              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+            >
+              Уже есть аккаунт
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const userId = session.user.id;
 
   const matches = await db.match.findMany({
     where: { OR: [{ userAId: userId }, { userBId: userId }] },
-    include: {
-      userA: { include: { profile: { select: { displayName: true, avatarUrl: true, isOnline: true } } } },
-      userB: { include: { profile: { select: { displayName: true, avatarUrl: true, isOnline: true } } } },
+    select: {
+      id: true,
+      createdAt: true,
+      userAId: true,
+      userBId: true,
+      userA: { select: { id: true, email: true, profile: { select: { displayName: true, avatarUrl: true, isOnline: true } } } },
+      userB: { select: { id: true, email: true, profile: { select: { displayName: true, avatarUrl: true, isOnline: true } } } },
       messages: { orderBy: { createdAt: "desc" }, take: 1, select: { content: true, senderId: true, createdAt: true, isRead: true } },
     },
     orderBy: { createdAt: "desc" },

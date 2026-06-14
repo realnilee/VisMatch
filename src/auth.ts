@@ -18,7 +18,6 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         const password = credentials?.password as string;
         if (!email || !password) return null;
 
-        // Brute-force protection: max 5 attempts per email per 15 minutes
         const rl = rateLimit(`auth:${email.toLowerCase()}`, 5, 15 * 60_000);
         if (!rl.ok) return null;
 
@@ -27,6 +26,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           include: { profile: true },
         });
         if (!user?.password) return null;
+        if (user.isBlocked) return null;
 
         const valid = await bcrypt.compare(password, user.password);
         if (!valid) return null;
@@ -35,6 +35,7 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           id: user.id,
           email: user.email,
           name: user.profile?.displayName ?? null,
+          role: user.role,
         };
       },
     }),
@@ -42,12 +43,24 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   callbacks: {
     ...authConfig.callbacks,
-    jwt({ token, user }) {
-      if (user?.id) token.id = user.id;
+    async jwt({ token, user }) {
+      if (user?.id) {
+        token.id = user.id;
+        token.role = (user as { role?: string }).role;
+      }
+      // Refresh role from DB on every token refresh so role changes take effect without re-login
+      if (token.id && !token.role) {
+        const dbUser = await db.user.findUnique({
+          where: { id: token.id as string },
+          select: { role: true },
+        });
+        if (dbUser) token.role = dbUser.role;
+      }
       return token;
     },
     session({ session, token }) {
       if (token.id) session.user.id = token.id as string;
+      if (token.role) (session.user as { role?: string }).role = token.role as string;
       return session;
     },
   },

@@ -1,17 +1,13 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { buildFeedCards, type FeedFilters } from "@/lib/feed";
+import { buildFeedCards, buildGuestFeedCards, type FeedFilters } from "@/lib/feed";
+import { logError } from "@/lib/error-log";
 import { NextRequest, NextResponse } from "next/server";
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const userId = session.user.id;
   const { searchParams } = req.nextUrl;
-
-  const myProfile = await db.profile.findUnique({ where: { userId } });
-  if (!myProfile) return NextResponse.json({ cards: [] });
 
   const hasTattoos = searchParams.get("hasTattoos");
   const hasPiercings = searchParams.get("hasPiercings");
@@ -29,6 +25,30 @@ export async function GET(req: NextRequest) {
     hasPiercings: hasPiercings !== null ? hasPiercings === "true" : null,
   };
 
-  const cards = await buildFeedCards(userId, myProfile, filters);
-  return NextResponse.json({ cards });
+  try {
+    // Guest — no personalisation, just show profiles
+    if (!session?.user?.id) {
+      const cards = await buildGuestFeedCards();
+      return NextResponse.json({ cards });
+    }
+
+    const userId = session.user.id;
+    const myProfile = await db.profile.findUnique({
+      where: { userId },
+      select: {
+        userId: true, interests: true,
+        prefGender: true, prefBodyTypes: true, prefHairColors: true,
+        prefAgeMin: true, prefAgeMax: true,
+      },
+    });
+    if (!myProfile) return NextResponse.json({ cards: [] });
+
+    const cards = await buildFeedCards(userId, myProfile, filters);
+    return NextResponse.json({ cards });
+  } catch (e) {
+    const err = e as Error;
+    const userId = session?.user?.id;
+    await logError({ message: err.message, stack: err.stack, route: "/api/feed", userId, statusCode: 500 });
+    return NextResponse.json({ cards: [] });
+  }
 }

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { SwipeCard, FeedCard } from "./SwipeCard";
 import { likeUser, skipUser } from "@/server/actions/likes";
+import { GuestModal } from "@/components/shared/GuestModal";
 import { Heart, Sparkles, RefreshCw } from "lucide-react";
 import Link from "next/link";
 
@@ -12,14 +13,25 @@ type MatchToast = { matchId: string; displayName: string; avatarUrl: string | nu
 type Props = {
   initialCards: FeedCard[];
   filters: Record<string, string>;
+  isGuest?: boolean;
 };
 
-export function SwipeStack({ initialCards, filters }: Props) {
+export function SwipeStack({ initialCards, filters, isGuest = false }: Props) {
   const [cards, setCards] = useState<FeedCard[]>(initialCards);
   const [matchToast, setMatchToast] = useState<MatchToast>(null);
   const [loading, setLoading] = useState(false);
+  const [guestModal, setGuestModal] = useState<{ open: boolean; reason?: string }>({ open: false });
+
+  const isFirstRender = useRef(true);
 
   useEffect(() => {
+    // Skip the first render if filters are empty — initialCards already covers it
+    if (isFirstRender.current && Object.keys(filters).length === 0) {
+      isFirstRender.current = false;
+      return;
+    }
+    isFirstRender.current = false;
+
     setLoading(true);
     const params = new URLSearchParams(filters);
     fetch(`/api/feed?${params}`)
@@ -35,6 +47,7 @@ export function SwipeStack({ initialCards, filters }: Props) {
   const removeTop = useCallback(() => setCards((prev) => prev.slice(1)), []);
 
   const handleLike = useCallback(async () => {
+    if (isGuest) { setGuestModal({ open: true, reason: "Зарегистрируйтесь, чтобы ставить лайки" }); return; }
     const top = cards[0];
     if (!top) return;
     removeTop();
@@ -43,16 +56,18 @@ export function SwipeStack({ initialCards, filters }: Props) {
       setMatchToast({ matchId: result.matchId, ...result.matchedUser });
       setTimeout(() => setMatchToast(null), 5000);
     }
-  }, [cards, removeTop]);
+  }, [cards, removeTop, isGuest]);
 
   const handleSkip = useCallback(async () => {
+    if (isGuest) { removeTop(); return; }
     const top = cards[0];
     if (!top) return;
     removeTop();
     await skipUser(top.userId);
-  }, [cards, removeTop]);
+  }, [cards, removeTop, isGuest]);
 
   const handleSuperLike = useCallback(async () => {
+    if (isGuest) { setGuestModal({ open: true, reason: "Зарегистрируйтесь, чтобы ставить суперлайки" }); return; }
     const top = cards[0];
     if (!top) return;
     removeTop();
@@ -61,7 +76,7 @@ export function SwipeStack({ initialCards, filters }: Props) {
       setMatchToast({ matchId: result.matchId, ...result.matchedUser });
       setTimeout(() => setMatchToast(null), 5000);
     }
-  }, [cards, removeTop]);
+  }, [cards, removeTop, isGuest]);
 
   if (loading) {
     return (
@@ -109,6 +124,7 @@ export function SwipeStack({ initialCards, filters }: Props) {
 
   return (
     <div className="relative h-full sm:h-auto flex flex-col sm:block">
+      <GuestModal open={guestModal.open} onClose={() => setGuestModal({ open: false })} reason={guestModal.reason} />
       <div className="relative w-full h-full sm:h-[540px]">
         <AnimatePresence>
           {cards.slice(0, 3).map((card, i) => (

@@ -1,6 +1,9 @@
 import type { NextAuthConfig } from "next-auth";
 
-const PROTECTED = ["/feed", "/roulette", "/matches", "/messages", "/profile", "/premium"];
+// Routes that require authentication — guests are redirected to /login
+// feed, roulette, /matches (list), /profile have inline guest CTAs
+// /matches/[id] (chat) and /onboarding require auth
+const PROTECTED = ["/onboarding"];
 
 export const authConfig: NextAuthConfig = {
   pages: {

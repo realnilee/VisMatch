@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Heart, Video, MessageCircle, User } from "lucide-react";
+import { Heart, Video, MessageCircle, User, ShieldCheck } from "lucide-react";
 
 const NAV = [
   { href: "/feed",     icon: Heart,         label: "Лента" },
@@ -11,9 +11,7 @@ const NAV = [
   { href: "/profile",  icon: User,          label: "Профиль" },
 ];
 
-// Client wrapper — only navigation logic needs usePathname.
-// Logo is rendered by AppNav's parent (AppLayout) as a server component for correct href.
-export function AppNavLinks() {
+export function AppNavLinks({ isAdmin }: { isAdmin?: boolean }) {
   const pathname = usePathname();
 
   const isActive = (href: string) =>
@@ -43,6 +41,13 @@ export function AppNavLinks() {
             </Link>
           );
         })}
+        {isAdmin && (
+          <Link href="/admin"
+            className="flex items-center gap-1.5 text-[13px] px-3 py-1.5 rounded-lg transition-all text-yellow-400 hover:bg-yellow-400/[0.08]">
+            <ShieldCheck size={14} />
+            Админ
+          </Link>
+        )}
       </nav>
 
       {/* Mobile bottom nav — hidden on chat pages so it doesn't cover the input */}
@@ -70,6 +75,23 @@ export function AppNavLinks() {
             </Link>
           );
         })}
+        {isAdmin && (
+          <Link
+            href="/admin"
+            className={`flex-1 flex flex-col items-center gap-1 py-2.5 transition-colors relative ${
+              pathname.startsWith("/admin") ? "text-yellow-400" : "text-yellow-600 hover:text-yellow-400"
+            }`}
+          >
+            {pathname.startsWith("/admin") && (
+              <span
+                className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-full"
+                style={{ background: "linear-gradient(90deg,#f59e0b,#ef4444)" }}
+              />
+            )}
+            <ShieldCheck size={20} strokeWidth={pathname.startsWith("/admin") ? 2.2 : 1.8} />
+            <span className="text-[10px] font-medium">Админ</span>
+          </Link>
+        )}
       </nav>
     </>
   );

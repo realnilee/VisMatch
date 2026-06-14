@@ -22,6 +22,20 @@ enum SubscriptionPlan {
   VIP
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum NotificationType {
+  PHOTO_REMOVED
+  PROFILE_BLOCKED
+  PROFILE_UNBLOCKED
+  PREMIUM_GRANTED
+  VIP_GRANTED
+  SYSTEM
+}
+
 // ─── User ─────────────────────────────────────────────────────────────────────
 
 model User {
@@ -29,19 +43,27 @@ model User {
   email         String    @unique
   emailVerified DateTime?
   password      String?
+  role          UserRole  @default(USER)
+  isBlocked     Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  profile       Profile?
-  photos        Photo[]
-  likesSent     Like[]          @relation("LikesSent")
-  likesReceived Like[]          @relation("LikesReceived")
-  matchesA      Match[]         @relation("MatchA")
-  matchesB      Match[]         @relation("MatchB")
-  messagesSent  Message[]       @relation("MessagesSent")
+  profile        Profile?
+  photos         Photo[]
+  likesSent      Like[]          @relation("LikesSent")
+  likesReceived  Like[]          @relation("LikesReceived")
+  matchesA       Match[]         @relation("MatchA")
+  matchesB       Match[]         @relation("MatchB")
+  messagesSent   Message[]       @relation("MessagesSent")
   subscription   Subscription?
   rouletteUsage  RouletteUsage[]
   rouletteQueue  RouletteQueue?
+  notifications  Notification[]
+  errorLogs      ErrorLog[]
+
+  @@index([role])
+  @@index([isBlocked])
+  @@index([createdAt])
 }
 
 // ─── Profile ──────────────────────────────────────────────────────────────────
@@ -231,9 +253,8 @@ model RouletteQueue {
   id        String              @id @default(cuid())
   userId    String              @unique
   status    RouletteQueueStatus @default(waiting)
-  roomName  String?             // Populated when status = matched
-  partnerId String?             // The other user's id
-  // Preference filters stored as JSON string for flexibility
+  roomName  String?
+  partnerId String?
   filters   String              @default("{}")
   joinedAt  DateTime            @default(now())
   updatedAt DateTime            @updatedAt
@@ -242,4 +263,39 @@ model RouletteQueue {
 
   @@index([status])
   @@index([joinedAt])
+}
+
+// ─── Notification ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([createdAt])
+}
+
+// ─── ErrorLog ─────────────────────────────────────────────────────────────────
+
+model ErrorLog {
+  id         String   @id @default(cuid())
+  message    String
+  stack      String?
+  route      String?
+  userId     String?
+  statusCode Int?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([route])
+  @@index([userId])
 }

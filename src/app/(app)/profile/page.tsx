@@ -1,21 +1,77 @@
 import { auth } from "@/auth";
-import { db } from "@/lib/db";
+import { db, withRetry } from "@/lib/db";
 import { redirect } from "next/navigation";
 import { ProfileClient } from "./ProfileClient";
 import { getZodiac, resolvePlan, profileCompleteness } from "@/lib/profile-utils";
+import { UserPlus, Sparkles } from "lucide-react";
+import Link from "next/link";
 
 export default async function ProfilePage() {
   const session = await auth();
-  if (!session?.user?.id) redirect("/login");
+
+  if (!session?.user?.id) {
+    return (
+      <div className="flex-1 overflow-y-auto overscroll-contain">
+        <div className="max-w-md mx-auto px-4 py-16 flex flex-col items-center text-center gap-6">
+          <div
+            className="w-20 h-20 rounded-full flex items-center justify-center text-3xl"
+            style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.2), rgba(139,92,246,0.2))", border: "1px solid rgba(217,70,239,0.3)" }}
+          >
+            👤
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-white mb-2">Создай свой профиль</h1>
+            <p className="text-gray-400 text-sm leading-relaxed">
+              Зарегистрируйся и заполни анкету —<br />тебя найдут те, кто ищет именно тебя
+            </p>
+          </div>
+          <ul className="w-full max-w-xs space-y-2 text-left">
+            {["Загрузи до 6 фото", "Укажи интересы и предпочтения", "Получай мэтчи и общайся"].map((p) => (
+              <li key={p} className="flex items-center gap-2.5 text-sm text-gray-300">
+                <Sparkles size={13} className="text-fuchsia-400 shrink-0" />
+                {p}
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-2.5 w-full max-w-xs">
+            <Link
+              href="/register"
+              className="vm-gradient-btn w-full py-3.5 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2"
+            >
+              <UserPlus size={16} />
+              Создать аккаунт
+            </Link>
+            <Link
+              href="/login"
+              className="w-full py-3 rounded-2xl text-gray-400 text-sm font-medium text-center transition-colors hover:text-white"
+              style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.08)" }}
+            >
+              Уже есть аккаунт
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const userId = session.user.id;
 
-  const [user, photos, matchCount, likeCount] = await Promise.all([
+  const [user, photos, matchCount, likeCount] = await withRetry(() => Promise.all([
     db.user.findUnique({
       where: { id: userId },
       select: {
         subscription: { select: { plan: true, isActive: true, endDate: true } },
-        profile: true,
+        profile: {
+          select: {
+            displayName: true, username: true, bio: true, birthDate: true,
+            city: true, country: true, avatarUrl: true,
+            bodyType: true, hairColor: true, eyeColor: true, height: true,
+            hasTattoos: true, hasPiercings: true, isVerified: true,
+            smoking: true, alcohol: true, sport: true, languages: true,
+            dayMode: true, lookingFor: true, interests: true, isOnline: true,
+            coverUrl: true,
+          },
+        },
       },
     }),
     db.photo.findMany({ where: { userId }, orderBy: { order: "asc" } }),
@@ -23,7 +79,7 @@ export default async function ProfilePage() {
       where: { OR: [{ userAId: userId }, { userBId: userId }] },
     }),
     db.like.count({ where: { toUserId: userId } }),
-  ]);
+  ]));
 
   if (!user?.profile) redirect("/onboarding");
   const profile = user.profile;
@@ -58,7 +114,7 @@ export default async function ProfilePage() {
         country: profile.country,
         bio: profile.bio,
         avatarUrl: profile.avatarUrl,
-        coverUrl: (profile as { coverUrl?: string | null }).coverUrl ?? null,
+        coverUrl: profile.coverUrl ?? null,
         lookingFor: profile.lookingFor.split(",").filter(Boolean),
         interests: profile.interests.split(",").filter(Boolean),
         bodyType: profile.bodyType,

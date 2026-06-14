@@ -53,7 +53,7 @@ export function ProfileHero({
      * - No explicit width here — the parent ProfileContainer controls max-width.
      */
     <div
-      className="rounded-3xl overflow-hidden"
+      className="rounded-3xl"
       style={{
         background: "#0D0D1A",
         border: "1px solid rgba(255,255,255,0.07)",
@@ -62,13 +62,13 @@ export function ProfileHero({
           : "0 8px 32px rgba(0,0,0,0.5)",
       }}
     >
-      {/* ── Cover image ──────────────────────────────────────────────────── */}
-      <div className="relative" style={{ height: "clamp(160px, 36vw, 260px)" }}>
+      {/* ── Cover — overflow-hidden + rounded-t-3xl clips image to card corners */}
+      <div className="relative rounded-t-3xl overflow-hidden" style={{ height: "clamp(160px, 36vw, 260px)" }}>
         {coverUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={coverUrl} alt="cover" className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full relative overflow-hidden"
+          <div className="w-full h-full"
             style={{ background: "linear-gradient(135deg, #1a0a2e 0%, #2d1060 50%, #0a0a14 100%)" }}>
             <div className="absolute inset-0"
               style={{
@@ -78,11 +78,10 @@ export function ProfileHero({
           </div>
         )}
 
-        {/* Gradient overlay — bottom */}
+        {/* Gradient overlay */}
         <div className="absolute inset-0 pointer-events-none" style={{
           background: "linear-gradient(to top, #0D0D1A 0%, rgba(13,13,26,0.5) 40%, transparent 70%)",
         }} />
-        {/* Gradient overlay — top edge */}
         <div className="absolute inset-0 pointer-events-none" style={{
           background: "linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, transparent 25%)",
         }} />
@@ -116,34 +115,18 @@ export function ProfileHero({
         </div>
       </div>
 
-      {/* ── Avatar + info ─────────────────────────────────────────────────── */}
-      <div className="px-5 pb-5">
-        {/* Avatar row — overlaps cover bottom */}
-        <div className="flex items-end justify-between -mt-10 mb-4">
-          {/* Avatar with plan ring */}
-          <div
-            className="rounded-full shrink-0"
-            style={{
-              padding: "2px",
-              background: plan === "VIP"
-                ? "linear-gradient(135deg, #f59e0b, #a855f7, #ec4899)"
-                : plan === "PLUS"
-                ? "linear-gradient(135deg, #D946EF, #8B5CF6)"
-                : "rgba(255,255,255,0.15)",
-            }}
-          >
-            <div className="rounded-full" style={{ background: "#0D0D1A", padding: "2px" }}>
-              <Avatar url={avatarUrl} name={displayName} size={76} plan={plan} />
-            </div>
+      {/* ── Avatar row — sits below cover, overlaps it by half the avatar height */}
+      <div className="px-5 flex items-end justify-between" style={{ marginTop: -41 }}>
+        <Avatar url={avatarUrl} name={displayName} size={76} plan={plan} />
+        {!readOnly && (
+          <div className="mb-1">
+            <CompletenessRing value={completeness} />
           </div>
+        )}
+      </div>
 
-          {/* Completeness ring — only own profile */}
-          {!readOnly && (
-            <div className="mb-1">
-              <CompletenessRing value={completeness} />
-            </div>
-          )}
-        </div>
+      {/* ── Info ──────────────────────────────────────────────────────────── */}
+      <div className="px-5 pb-5 pt-3">
 
         {/* Name + verified */}
         <div className="flex items-center gap-2 flex-wrap mb-0.5">
