@@ -15,6 +15,7 @@ export function LoginForm() {
   const [error,          setError]          = useState("");
   const [loading,        setLoading]        = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileKey,   setTurnstileKey]   = useState(0);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -32,7 +33,8 @@ export function LoginForm() {
 
     if (res?.error) {
       setError("Неверный email или пароль");
-      setTurnstileToken(""); // force re-challenge
+      setTurnstileToken("");
+      setTurnstileKey((k) => k + 1); // remount Turnstile to re-verify
     } else {
       router.push("/feed");
       router.refresh();
@@ -96,8 +98,9 @@ export function LoginForm() {
         </div>
 
         <TurnstileWidget
+          key={turnstileKey}
           onSuccess={setTurnstileToken}
-          onExpire={() => setTurnstileToken("")}
+          onExpire={() => { setTurnstileToken(""); setTurnstileKey((k) => k + 1); }}
         />
 
         {error && <p className="text-red-400 text-xs text-center">{error}</p>}
