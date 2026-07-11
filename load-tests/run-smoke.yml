@@ -1,0 +1,42 @@
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Smoke — ramp to 10 users"
+      duration: 30
+      arrivalRate: 1
+      rampTo: 10
+    - name: "Smoke — hold 10 users"
+      duration: 30
+      arrivalRate: 10
+  http:
+    timeout: 10
+  defaults:
+    headers:
+      Accept: "application/json"
+
+scenarios:
+  - name: "Health check"
+    weight: 30
+    flow:
+      - get:
+          url: "/api/ping"
+          expect:
+            - statusCode: 200
+            - hasProperty: "ok"
+
+  - name: "Guest feed"
+    weight: 40
+    flow:
+      - get:
+          url: "/api/feed"
+          expect:
+            - statusCode: 200
+            - hasProperty: "cards"
+
+  - name: "Public page"
+    weight: 30
+    flow:
+      - get:
+          url: "/premium"
+          expect:
+            - statusCode: 200

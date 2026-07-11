@@ -1,12 +1,8 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { deletePhotos } from "@/lib/storage";
+import { isAdmin } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isAdmin(session: any) {
-  return session?.user?.role === "ADMIN";
-}
 
 export async function GET(req: NextRequest) {
   const session = await auth();
@@ -32,6 +28,7 @@ export async function GET(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const session = await auth();
   if (!isAdmin(session)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  const adminId = session!.user!.id as string;
 
   const { photoId, blockUser } = await req.json();
   if (!photoId) return NextResponse.json({ error: "Missing photoId" }, { status: 400 });
@@ -51,6 +48,16 @@ export async function DELETE(req: NextRequest) {
     },
   });
 
+  // Adjust trust score for photo removal
+  await db.profile.updateMany({
+    where: { userId: photo.userId },
+    data: { trustScore: { decrement: 20 } },
+  });
+
+  await db.adminAuditLog.create({
+    data: { adminId, targetId: photo.userId, action: "delete_photo", details: photoId },
+  });
+
   if (blockUser) {
     await db.user.update({ where: { id: photo.userId }, data: { isBlocked: true } });
     await db.notification.create({
@@ -60,6 +67,13 @@ export async function DELETE(req: NextRequest) {
         title: "Аккаунт заблокирован",
         body: "Ваш аккаунт заблокирован за нарушение правил сообщества.",
       },
+    });
+    await db.adminAuditLog.create({
+      data: { adminId, targetId: photo.userId, action: "block_user", details: "auto-blocked with photo deletion" },
+    });
+    await db.profile.updateMany({
+      where: { userId: photo.userId },
+      data: { trustScore: { decrement: 50 } },
     });
   }
 

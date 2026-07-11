@@ -2,7 +2,7 @@ import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { redirect, notFound } from "next/navigation";
 import { PublicProfileView } from "@/components/shared/PublicProfileView";
-import { getZodiac, resolvePlan, lastSeenLabel, isNewUser, isPopular } from "@/lib/profile-utils";
+import { getZodiac, resolvePlan, lastSeenLabel, isNewUser, isPopular, isEffectivelyOnline } from "@/lib/profile-utils";
 
 export default async function UserProfilePage({
   params,
@@ -14,7 +14,7 @@ export default async function UserProfilePage({
   if (!session?.user?.id) redirect("/login");
   if (userId === session.user.id) redirect("/profile");
 
-  const [user, photos, likesReceived, match] = await Promise.all([
+  const [user, photos, likesReceived, match, blockRow, myBalance] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
       select: {
@@ -29,6 +29,8 @@ export default async function UserProfilePage({
             hasTattoos: true, hasPiercings: true,
             isOnline: true, lastSeen: true, isVerified: true,
             smoking: true, alcohol: true, sport: true, languages: true, dayMode: true,
+            occupation: true, profession: true, videoUrl: true,
+            hasChildren: true, wantsChildren: true, education: true, relationship: true,
           },
         },
       },
@@ -48,10 +50,22 @@ export default async function UserProfilePage({
       },
       select: { id: true },
     }),
+    db.blockedUser.findUnique({
+      where: { blockerId_blockedId: { blockerId: session.user.id, blockedId: userId } },
+      select: { blockerId: true },
+    }),
+    db.coinBalance.findUnique({ where: { userId: session.user.id }, select: { balance: true } }),
   ]);
 
   if (!user?.profile) notFound();
   const p = user.profile;
+
+  // Record profile view (fire-and-forget — don't block render)
+  db.profileView.upsert({
+    where: { viewerId_viewedId: { viewerId: session.user.id, viewedId: userId } },
+    create: { viewerId: session.user.id, viewedId: userId },
+    update: { createdAt: new Date() },
+  }).catch(() => {});
 
   const age = Math.floor(
     (Date.now() - new Date(p.birthDate).getTime()) / (1000 * 60 * 60 * 24 * 365.25)
@@ -88,13 +102,23 @@ export default async function UserProfilePage({
         zodiacSign: zodiac.sign,
         zodiacEmoji: zodiac.emoji,
         isVerified: p.isVerified,
-        isOnline: p.isOnline,
+        isOnline: isEffectivelyOnline(p.isOnline, p.lastSeen),
         lastSeenLabel: lastSeenLabel(p.isOnline, p.lastSeen),
         isNew: isNewUser(user.createdAt),
         isPopular: isPopular(likesReceived),
         matchId: match?.id ?? null,
+        occupation: p.occupation ?? null,
+        profession: p.profession ?? null,
+        videoUrl: p.videoUrl ?? null,
+        hasChildren: p.hasChildren,
+        wantsChildren: p.wantsChildren ?? null,
+        education: p.education ?? null,
+        relationship: p.relationship ?? null,
       }}
       photos={photos}
+      currentUserId={session.user.id}
+      isBlockedByMe={!!blockRow}
+      initialCoinBalance={myBalance?.balance ?? 0}
     />
   );
 }

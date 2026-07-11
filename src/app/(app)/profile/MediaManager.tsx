@@ -2,16 +2,18 @@
 
 import { useState, useRef, useCallback, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { Plus, Trash2, Star, X, ChevronLeft, ChevronRight, Loader2, Camera, Image as ImageIcon } from "lucide-react";
+import { Plus, Trash2, Star, Loader2, Camera, Image as ImageIcon, GripVertical } from "lucide-react";
+import { UniversalLightbox } from "@/components/shared/UniversalLightbox";
 
 export type MediaPhoto = { id: string; url: string; isMain: boolean; order: number };
 
 type Props = {
   initialPhotos: MediaPhoto[];
   onRefresh: () => void;
+  onCoverChange?: (url: string) => void;
 };
 
-export function MediaManager({ initialPhotos, onRefresh }: Props) {
+export function MediaManager({ initialPhotos, onRefresh, onCoverChange }: Props) {
   const [photos, setPhotos] = useState<MediaPhoto[]>(initialPhotos);
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<string | null>(null);
@@ -20,6 +22,9 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const dragItem = useRef<number | null>(null);
+  const dragOver = useRef<number | null>(null);
+  const [dragActive, setDragActive] = useState<number | null>(null);
 
   useEffect(() => { setMounted(true); }, []);
 
@@ -66,9 +71,40 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
     }
   }, [photos.length, onRefresh]);
 
+  // ── Drag-and-drop reorder ─────────────────────────────────────────────────
+  function onDragStart(idx: number) {
+    dragItem.current = idx;
+    setDragActive(idx);
+  }
+
+  function onDragEnter(idx: number) {
+    dragOver.current = idx;
+  }
+
+  async function onDragEnd() {
+    setDragActive(null);
+    const from = dragItem.current;
+    const to = dragOver.current;
+    dragItem.current = null;
+    dragOver.current = null;
+    if (from === null || to === null || from === to) return;
+
+    const reordered = [...sorted];
+    const [moved] = reordered.splice(from, 1);
+    reordered.splice(to, 0, moved);
+    const withNewOrder = reordered.map((p, i) => ({ ...p, order: i }));
+    setPhotos(withNewOrder);
+
+    await fetch("/api/photos/reorder", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ orderedIds: withNewOrder.map((p) => p.id) }),
+    }).catch(() => {});
+  }
+
   // ── Delete ────────────────────────────────────────────────────────────────
   async function handleDelete(id: string) {
-    if (photos.length <= 1) { alert("Нельзя удалить последнее фото"); return; }
+    if (photos.length <= 2) { alert("Нужно минимум 2 фото — добавь ещё, чтобы удалить это"); return; }
     setDeleteConfirm(null);
     markBusy(id);
     try {
@@ -85,7 +121,12 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
   async function handleSetAvatar(id: string) {
     markBusy(id);
     try {
-      await fetch(`/api/photos/${id}`, { method: "PATCH" });
+      const res = await fetch(`/api/photos/${id}`, { method: "PATCH" });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        alert(d.error ?? "Не удалось установить аватар");
+        return;
+      }
       setPhotos((prev) => prev.map((p) => ({ ...p, isMain: p.id === id })));
       onRefresh();
     } finally { clearBusy(id); }
@@ -103,25 +144,11 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
       fd.append("cover", file);
       const res = await fetch("/api/profile/cover", { method: "POST", body: fd });
       if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.error ?? "Ошибка"); return; }
+      const data = await res.json().catch(() => ({}));
+      if (data.url) onCoverChange?.(data.url);
       onRefresh();
     } catch { alert("Ошибка при установке обложки"); }
   }
-
-  // ── Lightbox ──────────────────────────────────────────────────────────────
-  function lbPrev() { if (lightbox !== null) setLightbox((lightbox - 1 + sorted.length) % sorted.length); }
-  function lbNext() { if (lightbox !== null) setLightbox((lightbox + 1) % sorted.length); }
-
-  // Keyboard nav for lightbox
-  useEffect(() => {
-    if (lightbox === null) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setLightbox(null);
-      if (e.key === "ArrowLeft") lbPrev();
-      if (e.key === "ArrowRight") lbNext();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [lightbox]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="vm-card rounded-2xl p-4">
@@ -155,13 +182,32 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
         />
       </div>
 
+      {/* Content responsibility notice */}
+      <p className="text-[10px] text-gray-700 mb-3 leading-snug">
+        Загружая фото, вы подтверждаете, что владеете правами на изображения и они не нарушают{" "}
+        <a href="/community" target="_blank" rel="noopener" className="text-gray-600 underline underline-offset-1 hover:text-gray-400 transition-colors">
+          правила сообщества
+        </a>. Запрещены фото с несовершеннолетними.
+      </p>
+
       {/* Grid */}
       <div className="grid grid-cols-3 gap-2">
         {sorted.map((photo, idx) => (
           <div
             key={photo.id}
-            className="relative aspect-square rounded-xl overflow-hidden group cursor-pointer select-none"
-            style={{ background: "rgba(255,255,255,0.04)" }}
+            draggable
+            onDragStart={() => onDragStart(idx)}
+            onDragEnter={() => onDragEnter(idx)}
+            onDragEnd={onDragEnd}
+            onDragOver={(e) => e.preventDefault()}
+            className="relative aspect-square rounded-xl overflow-hidden group cursor-grab active:cursor-grabbing select-none"
+            style={{
+              background: "rgba(255,255,255,0.04)",
+              opacity: dragActive === idx ? 0.4 : 1,
+              outline: dragOver.current === idx && dragActive !== null && dragActive !== idx
+                ? "2px solid rgba(217,70,239,0.6)" : "none",
+              transition: "opacity 0.15s, outline 0.1s",
+            }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
@@ -173,7 +219,12 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
             />
 
             {/* Hover dim */}
-            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition-colors" />
+            <div className="absolute inset-0 bg-black/0 group-hover:bg-black/35 transition-colors pointer-events-none" />
+
+            {/* Drag handle */}
+            <div className="absolute top-1.5 left-1.5 opacity-0 group-hover:opacity-100 transition-opacity z-10 pointer-events-none">
+              <GripVertical size={12} className="text-white/60" />
+            </div>
 
             {/* Avatar badge */}
             {photo.isMain && (
@@ -211,14 +262,16 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
                 >
                   <ImageIcon size={10} className="text-violet-400" />
                 </button>
-                <button
-                  onClick={(e) => { e.stopPropagation(); setDeleteConfirm(photo.id); }}
-                  className="w-6 h-6 rounded-full flex items-center justify-center hover:scale-110 transition-transform"
-                  style={{ background: "rgba(0,0,0,0.75)", border: "1px solid rgba(248,113,113,0.4)" }}
-                  title="Удалить"
-                >
-                  <Trash2 size={10} className="text-red-400" />
-                </button>
+                {photos.length > 2 && (
+                  <button
+                    onClick={(e) => { e.stopPropagation(); setDeleteConfirm(photo.id); }}
+                    className="w-6 h-6 rounded-full flex items-center justify-center hover:scale-110 transition-transform"
+                    style={{ background: "rgba(0,0,0,0.75)", border: "1px solid rgba(248,113,113,0.4)" }}
+                    title="Удалить"
+                  >
+                    <Trash2 size={10} className="text-red-400" />
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -249,14 +302,14 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
 
       {/* Hint */}
       <p className="text-[11px] text-gray-600 mt-2.5 text-center">
-        Наведи на фото — появятся кнопки действий
+        Перетаскивай фото для изменения порядка · наведи для действий
       </p>
 
       {/* Delete confirmation portal */}
       {mounted && deleteConfirm && createPortal(
         <div
           className="fixed inset-0 flex items-center justify-center p-4"
-          style={{ zIndex: 70, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(6px)" }}
+          style={{ zIndex: 150, background: "rgba(0,0,0,0.75)", backdropFilter: "blur(6px)" }}
           onClick={() => setDeleteConfirm(null)}
         >
           <div
@@ -284,48 +337,13 @@ export function MediaManager({ initialPhotos, onRefresh }: Props) {
         document.body
       )}
 
-      {/* Lightbox portal */}
-      {mounted && lightbox !== null && createPortal(
-        <div
-          className="fixed inset-0 flex items-center justify-center"
-          style={{ zIndex: 80, background: "rgba(0,0,0,0.96)" }}
-          onClick={() => setLightbox(null)}
-        >
-          <button
-            className="absolute top-5 right-5 w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
-            style={{ background: "rgba(255,255,255,0.1)" }}
-            onClick={(e) => { e.stopPropagation(); setLightbox(null); }}
-          >
-            <X size={17} className="text-white" />
-          </button>
-          <span className="absolute top-6 left-1/2 -translate-x-1/2 text-xs text-gray-400 px-3 py-1 rounded-full"
-            style={{ background: "rgba(0,0,0,0.5)" }}>
-            {lightbox + 1} / {sorted.length}
-          </span>
-          {sorted.length > 1 && (
-            <>
-              <button className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
-                style={{ background: "rgba(255,255,255,0.1)" }}
-                onClick={(e) => { e.stopPropagation(); lbPrev(); }}>
-                <ChevronLeft size={20} className="text-white" />
-              </button>
-              <button className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full flex items-center justify-center hover:bg-white/10 transition-colors"
-                style={{ background: "rgba(255,255,255,0.1)" }}
-                onClick={(e) => { e.stopPropagation(); lbNext(); }}>
-                <ChevronRight size={20} className="text-white" />
-              </button>
-            </>
-          )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={sorted[lightbox].url}
-            alt=""
-            className="max-h-[88vh] max-w-[92vw] object-contain rounded-xl select-none"
-            draggable={false}
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>,
-        document.body
+      {/* Lightbox — uses UniversalLightbox */}
+      {lightbox !== null && (
+        <UniversalLightbox
+          images={sorted.map((p) => ({ url: p.url }))}
+          initialIndex={lightbox}
+          onClose={() => setLightbox(null)}
+        />
       )}
     </div>
   );

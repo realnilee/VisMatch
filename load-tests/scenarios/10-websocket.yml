@@ -1,0 +1,64 @@
+# Scenario 10: WebSocket / Pusher Load
+# ⚠️ Pusher has connection limits per plan:
+#   Sandbox: 100 concurrent connections
+#   Starter: 500 concurrent connections
+#   Pro: 2000 concurrent connections
+#
+# This test measures how many concurrent Pusher connections the current plan supports.
+# The test uses Artillery's Socket.IO support to simulate WebSocket connections.
+# For Pusher specifically: test via the Pusher HTTP API (trigger events) rather than WebSocket.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Ramp WebSocket load"
+      duration: 60
+      arrivalRate: 10
+      rampTo: 200
+    - name: "Sustained — 200 connections"
+      duration: 120
+      arrivalRate: 200
+    - name: "Spike — 500 connections"
+      duration: 30
+      arrivalRate: 500
+  http:
+    timeout: 15
+  ensure:
+    maxErrorRate: 5
+
+# HTTP-side test: trigger Pusher auth and verify it works under load
+scenarios:
+  - name: "Pusher channel auth (HTTP)"
+    weight: 60
+    flow:
+      - post:
+          url: "/api/pusher/auth"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/x-www-form-urlencoded"
+          body: "socket_id=12345.67890&channel_name=private-user-{{ $processEnvironment.TEST_USER_ID }}"
+          expect:
+            - statusCode: [200, 403]
+
+  - name: "Roulette join (WebSocket + Pusher)"
+    weight: 40
+    flow:
+      - post:
+          url: "/api/roulette/join"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            gender: "Женский"
+          expect:
+            - statusCode: [200, 401, 429]
+      - think: 5
+      - post:
+          url: "/api/roulette/leave"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]
+
+# Manual Pusher capacity test (run via Pusher CLI):
+# pusher-cli channels trigger --channel private-test --event test --data '{}' --times 1000

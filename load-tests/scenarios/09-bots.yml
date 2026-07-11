@@ -1,0 +1,69 @@
+# Scenario 09: AI Bots — Groq queue stress test
+# ⚠️ WARNING: This calls the REAL Groq API. Each virtual user triggers Groq completions.
+# COST ESTIMATE: ~$0.002 per bot reply. 300 bots × 5 replies = $3.00
+# DO NOT run without explicit approval and budget allocation.
+#
+# Tests:
+#   - 20 / 50 / 100 / 300 concurrent bot conversations
+#   - Groq queue depth and throughput
+#   - Timeout behavior (Groq ~2-8s per reply)
+#   - Retry logic (cron processes failed replies)
+#
+# Architecture note:
+#   Bot replies are ASYNC — user sends message → DB insert → cron picks it up →
+#   Groq called → reply sent via Pusher. This test only measures the queue intake.
+#   To measure Groq throughput, trigger the cron endpoint directly.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Small — 20 bots"
+      duration: 60
+      arrivalRate: 20
+    - name: "Medium — 50 bots"
+      duration: 60
+      arrivalRate: 50
+    - name: "Large — 100 bots"
+      duration: 60
+      arrivalRate: 100
+    - name: "Stress — 300 bots"
+      duration: 60
+      arrivalRate: 300
+    - name: "Recovery"
+      duration: 60
+      arrivalRate: 10
+  http:
+    timeout: 30
+  ensure:
+    maxErrorRate: 10
+
+scenarios:
+  - name: "Send message to bot (triggers Groq queue)"
+    weight: 80
+    flow:
+      - post:
+          url: "/api/messages/{{ $processEnvironment.TEST_BOT_MATCH_ID }}"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            content: "Привет! Как дела? {{ $randomNumber(1, 9999) }}"
+          expect:
+            - statusCode: [200, 201, 401, 429]
+
+  - name: "Trigger cron (process pending bot replies)"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/cron/bots"
+          headers:
+            Authorization: "Bearer {{ $processEnvironment.CRON_SECRET }}"
+          expect:
+            - statusCode: [200, 401, 503]
+
+# What to measure:
+# 1. Queue depth: SELECT COUNT(*) FROM "BotPendingReply" WHERE status='pending'
+# 2. Processing rate: how many replies processed per cron tick (returned in response)
+# 3. Groq latency: check BotPendingReply.updatedAt - scheduledAt
+# 4. Error rate: BotPendingReply WHERE status='failed'
+# 5. Groq cost: check Groq dashboard for token usage

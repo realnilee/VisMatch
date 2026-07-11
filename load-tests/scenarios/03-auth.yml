@@ -1,0 +1,49 @@
+# Scenario 03: Auth — Login & Registration
+# ⚠️ Rate limited: 5 attempts/15min per email, CAPTCHA in production.
+# For load testing: use a mock Turnstile key (set TURNSTILE_SITE_KEY=1x00000000000000000000AA in staging).
+#
+# Tests: 100 / 500 / 1000 concurrent login attempts.
+# Expected: heavy 429 rate-limiting on high concurrency — that's correct behavior.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Ramp — 100 users"
+      duration: 60
+      arrivalRate: 5
+      rampTo: 100
+    - name: "Sustained — 100 users"
+      duration: 120
+      arrivalRate: 100
+    - name: "Burst — 500 users"
+      duration: 30
+      arrivalRate: 500
+    - name: "Recovery"
+      duration: 60
+      arrivalRate: 5
+  http:
+    timeout: 15
+  # 429s are expected — don't count them as errors
+  ensure:
+    maxErrorRate: 5
+
+scenarios:
+  - name: "Login attempt"
+    flow:
+      - post:
+          url: "/api/auth/callback/credentials"
+          headers:
+            Content-Type: "application/x-www-form-urlencoded"
+          body: "email=testuser1%40staging.vismatch.ru&password=TestPass123%21&csrfToken=placeholder&turnstileToken=test-token"
+          expect:
+            - statusCode: [200, 302, 401, 429]
+
+  - name: "Forgot password (rate limited)"
+    flow:
+      - post:
+          url: "/api/auth/forgot-password"
+          json:
+            email: "testuser1@staging.vismatch.ru"
+            turnstileToken: "test-token"
+          expect:
+            - statusCode: [200, 429]

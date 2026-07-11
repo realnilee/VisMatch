@@ -24,3 +24,17 @@ export const readEvent = "messages-read";
 export const rouletteChannel = (userId: string) => `private-roulette-${userId}`;
 export const matchFoundEvent = "match-found";
 export const partnerLeftEvent = "partner-left";
+
+// Personal notification channel — private per user
+export const userChannel = (userId: string) => `private-user-${userId}`;
+export const notificationEvent = "notification-created";
+export const matchCreatedEvent = "match-created";
+
+// Video call events — sent on the chat channel
+export const callInitiatedEvent = "call-initiated";
+export const callAcceptedEvent = "call-accepted";
+export const callEndedEvent = "call-ended";
+
+// Gift / coin events — sent on user channel
+export const giftReceivedEvent = "gift-received";
+export const balanceUpdatedEvent = "balance-updated";

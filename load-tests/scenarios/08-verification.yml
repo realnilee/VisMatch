@@ -1,0 +1,47 @@
+# Scenario 08: Verification Requests — concurrent selfie submissions
+# Tests: POST /api/verification-request
+# Includes file upload (multipart). Rate limited: 3/24h per user.
+# Expected: mostly 429 under load (rate limit working) or 400 (already pending).
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Concurrent verification requests"
+      duration: 60
+      arrivalRate: 5
+      rampTo: 50
+    - name: "Sustained"
+      duration: 60
+      arrivalRate: 50
+  http:
+    timeout: 30
+  ensure:
+    maxErrorRate: 10
+
+scenarios:
+  - name: "Check verification status (GET)"
+    weight: 70
+    flow:
+      - get:
+          url: "/api/verification-request"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]
+
+  - name: "Submit verification request"
+    weight: 30
+    flow:
+      # Requires multipart form data with a test image
+      # Pre-create test-selfie.jpg in data/ directory
+      - post:
+          url: "/api/verification-request"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          formData:
+            selfie:
+              file: "../data/test-selfie.jpg"
+              filename: "selfie.jpg"
+              type: "image/jpeg"
+          expect:
+            - statusCode: [200, 400, 401, 429]

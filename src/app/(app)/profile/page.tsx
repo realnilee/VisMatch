@@ -11,7 +11,7 @@ export default async function ProfilePage() {
 
   if (!session?.user?.id) {
     return (
-      <div className="flex-1 overflow-y-auto overscroll-contain">
+      <div className="flex-1">
         <div className="max-w-md mx-auto px-4 py-16 flex flex-col items-center text-center gap-6">
           <div
             className="w-20 h-20 rounded-full flex items-center justify-center text-3xl"
@@ -56,7 +56,7 @@ export default async function ProfilePage() {
 
   const userId = session.user.id;
 
-  const [user, photos, matchCount, likeCount] = await withRetry(() => Promise.all([
+  const [user, photos, matchCount, likeCount, receivedGifts, coinBalance, verificationRequest] = await withRetry(() => Promise.all([
     db.user.findUnique({
       where: { id: userId },
       select: {
@@ -66,10 +66,13 @@ export default async function ProfilePage() {
             displayName: true, username: true, bio: true, birthDate: true,
             city: true, country: true, avatarUrl: true,
             bodyType: true, hairColor: true, eyeColor: true, height: true,
-            hasTattoos: true, hasPiercings: true, isVerified: true,
+            hasTattoos: true, hasPiercings: true, isVerified: true, verifyStatus: true,
             smoking: true, alcohol: true, sport: true, languages: true,
             dayMode: true, lookingFor: true, interests: true, isOnline: true,
             coverUrl: true,
+            occupation: true, hasChildren: true, wantsChildren: true,
+            education: true, relationship: true, profession: true,
+            videoUrl: true,
           },
         },
       },
@@ -79,6 +82,18 @@ export default async function ProfilePage() {
       where: { OR: [{ userAId: userId }, { userBId: userId }] },
     }),
     db.like.count({ where: { toUserId: userId } }),
+    db.userGift.findMany({
+      where: { receiverId: userId },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: {
+        id: true, createdAt: true, message: true, matchId: true,
+        gift: { select: { name: true, slug: true, emoji: true, imageUrl: true } },
+        sender: { select: { id: true, profile: { select: { displayName: true, avatarUrl: true } } } },
+      },
+    }),
+    db.coinBalance.findUnique({ where: { userId }, select: { balance: true } }),
+    db.verificationRequest.findUnique({ where: { userId }, select: { status: true } }),
   ]));
 
   if (!user?.profile) redirect("/onboarding");
@@ -133,10 +148,21 @@ export default async function ProfilePage() {
         dayMode: profile.dayMode,
         languages: profile.languages.split(",").filter(Boolean),
         isVerified: profile.isVerified,
+        verifyStatus: profile.verifyStatus as "NONE" | "PENDING" | "APPROVED" | "REJECTED" | "PENDING_REVIEW" | "MANUAL_REVIEW",
+        vrStatus: (verificationRequest?.status ?? "NONE") as "NONE" | "PENDING" | "APPROVED" | "REJECTED",
         matchCount,
         likeCount,
+        occupation: profile.occupation,
+        profession: profile.profession,
+        hasChildren: profile.hasChildren,
+        wantsChildren: profile.wantsChildren,
+        education: profile.education,
+        relationship: profile.relationship,
+        videoUrl: profile.videoUrl ?? null,
       }}
       photos={photos.map((p) => ({ id: p.id, url: p.url, isMain: p.isMain, order: p.order }))}
+      receivedGifts={receivedGifts.map((g) => ({ ...g, createdAt: g.createdAt.toISOString() }))}
+      coinBalance={coinBalance?.balance ?? 0}
     />
   );
 }

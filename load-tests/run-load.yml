@@ -1,0 +1,94 @@
+# Full load test — 1000 concurrent users
+# Run: npx artillery run load-tests/run-load.yml --target https://staging.vismatch.ru
+# Output: --output load-tests/reports/load-YYYYMMDD.json
+# Report: npx artillery report load-tests/reports/load-YYYYMMDD.json
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Warm-up"
+      duration: 60
+      arrivalRate: 10
+    - name: "Ramp to 200"
+      duration: 120
+      arrivalRate: 10
+      rampTo: 200
+    - name: "Sustained — 200 users"
+      duration: 300
+      arrivalRate: 200
+    - name: "Ramp to 500"
+      duration: 60
+      arrivalRate: 200
+      rampTo: 500
+    - name: "Sustained — 500 users"
+      duration: 120
+      arrivalRate: 500
+    - name: "Ramp to 1000"
+      duration: 60
+      arrivalRate: 500
+      rampTo: 1000
+    - name: "Peak — 1000 users"
+      duration: 60
+      arrivalRate: 1000
+    - name: "Cooldown"
+      duration: 120
+      arrivalRate: 10
+  http:
+    timeout: 15
+  ensure:
+    p95: 1000
+    p99: 3000
+    maxErrorRate: 2
+
+scenarios:
+  - name: "Guest feed (high volume read)"
+    weight: 40
+    flow:
+      - get:
+          url: "/api/feed"
+          expect:
+            - statusCode: 200
+
+  - name: "Health check"
+    weight: 10
+    flow:
+      - get:
+          url: "/api/ping"
+          expect:
+            - statusCode: 200
+
+  - name: "Notifications (auth users)"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/notifications"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]
+
+  - name: "Profile views"
+    weight: 15
+    flow:
+      - get:
+          url: "/api/profile-views"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]
+
+  - name: "Gift catalog"
+    weight: 10
+    flow:
+      - get:
+          url: "/api/gifts"
+          expect:
+            - statusCode: 200
+
+  - name: "Static public pages"
+    weight: 5
+    flow:
+      - get:
+          url: "/premium"
+          expect:
+            - statusCode: 200

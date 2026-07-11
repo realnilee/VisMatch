@@ -12,13 +12,12 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Legacy local uploads (kept for any self-hosted files)
         source: "/uploads/:path*",
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
-      {
-        source: "/_next/static/:path*",
-        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-      },
+      // NOTE: /_next/static is intentionally omitted — Next.js manages its own
+      // cache headers for static assets. Overriding them breaks dev HMR.
     ];
   },
 

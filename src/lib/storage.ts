@@ -51,3 +51,32 @@ export async function deleteUserFolder(userId: string): Promise<void> {
   const paths = data.map((f) => `${userId}/${f.name}`);
   await supabase.storage.from(BUCKET).remove(paths).catch(() => {});
 }
+
+// ─── Video storage ─────────────────────────────────────────────────────────────
+const VIDEO_BUCKET = "videos";
+
+export async function uploadVideo(
+  userId: string,
+  buffer: Buffer,
+  ext: string
+): Promise<string> {
+  const path = `${userId}/${Date.now()}.${ext}`;
+  const contentType = ext === "webm" ? "video/webm" : "video/mp4";
+
+  const { error } = await supabase.storage.from(VIDEO_BUCKET).upload(path, buffer, {
+    contentType,
+    upsert: true,
+  });
+  if (error) throw new Error(`Video upload failed: ${error.message}`);
+
+  const { data } = supabase.storage.from(VIDEO_BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function deleteVideo(url: string): Promise<void> {
+  const marker = `/object/public/${VIDEO_BUCKET}/`;
+  const idx = url.indexOf(marker);
+  if (idx === -1) return;
+  const path = url.slice(idx + marker.length);
+  await supabase.storage.from(VIDEO_BUCKET).remove([path]).catch(() => {});
+}

@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Quote, MessageCircle } from "lucide-react";
-import { ProfileHero, InterestGrid, LookingForTags, LifestyleRow } from "@/app/(app)/profile/ProfileHero";
+import { ArrowLeft, Quote, MessageCircle, Gift } from "lucide-react";
+import { ProfileHero, InterestGrid, LookingForTags, LifestyleRow, AboutMeRow } from "@/app/(app)/profile/ProfileHero";
 import { PhotoGrid } from "@/app/(app)/profile/PhotoGrid";
+import { BlockReportMenu } from "@/components/shared/BlockReportMenu";
+import { VideoSection } from "@/components/shared/VideoSection";
+import { GiftPicker } from "@/components/shared/GiftPicker";
 import type { Plan } from "@/lib/profile-utils";
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import type { GiftCatalogItem } from "@/server/actions/gifts";
 
 type Photo = { id: string; url: string; isMain: boolean };
 
@@ -41,31 +45,67 @@ export type PublicProfileData = {
   isNew: boolean;
   isPopular: boolean;
   matchId: string | null;
+  profession?: string | null;
+  videoUrl?: string | null;
+  hasChildren?: boolean;
+  wantsChildren?: string | null;
+  education?: string | null;
+  relationship?: string | null;
+  occupation?: string | null;
+  currentUserId?: string | null;
+  isBlockedByMe?: boolean;
 };
 
 export function PublicProfileView({
   profile,
   photos,
   backHref = "/feed",
+  currentUserId,
+  isBlockedByMe = false,
+  initialCoinBalance = 0,
 }: {
   profile: PublicProfileData;
   photos: Photo[];
   backHref?: string;
+  currentUserId?: string | null;
+  isBlockedByMe?: boolean;
+  initialCoinBalance?: number;
 }) {
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [gifts, setGifts] = useState<GiftCatalogItem[]>([]);
+  const [coinBalance, setCoinBalance] = useState(initialCoinBalance);
+
+  // Lazy-load gift catalog when gift button is first clicked
+  const openGiftPicker = async () => {
+    if (gifts.length === 0) {
+      const res = await fetch("/api/gifts");
+      if (res.ok) setGifts(await res.json());
+    }
+    setGiftOpen(true);
+  };
 
   const hasAppearance = profile.bodyType || profile.hairColor || profile.eyeColor
     || profile.height || profile.hasTattoos || profile.hasPiercings;
 
   return (
-    <div className="flex-1 overflow-y-auto overscroll-contain">
+    <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div className="max-w-2xl mx-auto w-full px-4 py-5 pb-24 sm:pb-8 space-y-3">
 
-        {/* ── Back link ── */}
-        <Link href={backHref}
-          className="inline-flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm">
-          <ArrowLeft size={15} /> Назад
-        </Link>
+        {/* ── Back link + actions ── */}
+        <div className="flex items-center justify-between">
+          <Link href={backHref}
+            className="inline-flex items-center gap-1.5 text-gray-400 hover:text-white transition-colors text-sm">
+            <ArrowLeft size={15} /> Назад
+          </Link>
+          {currentUserId && currentUserId !== profile.userId && (
+            <BlockReportMenu
+              targetUserId={profile.userId}
+              targetName={profile.displayName}
+              initialBlocked={isBlockedByMe}
+            />
+          )}
+        </div>
 
         {/* ── Hero card (read-only) ── */}
         <div>
@@ -108,17 +148,49 @@ export function PublicProfileView({
           </div>
         </div>
 
-        {/* ── CTA — message if matched ── */}
-        {profile.matchId ? (
+        {/* ── CTA — message + gift buttons ── */}
+        {currentUserId && currentUserId !== profile.userId && (
+          <>
+            <GiftPicker
+              open={giftOpen}
+              onClose={() => setGiftOpen(false)}
+              receiverId={profile.userId}
+              receiverName={profile.displayName}
+              matchId={profile.matchId ?? undefined}
+              currentBalance={coinBalance}
+              gifts={gifts}
+              onBalanceChange={setCoinBalance}
+            />
+
+            <div className="flex gap-2">
+              {profile.matchId ? (
+                <Link href={`/matches/${profile.matchId}`}
+                  className="vm-gradient-btn flex-1 py-3.5 rounded-2xl text-white text-sm font-semibold flex items-center justify-center gap-2">
+                  <MessageCircle size={16} />
+                  Написать
+                </Link>
+              ) : (
+                <p className="flex-1 text-center text-xs text-gray-600 italic py-3.5">
+                  Лайкни в ленте, чтобы написать
+                </p>
+              )}
+              <button
+                onClick={openGiftPicker}
+                className="w-12 h-12 flex items-center justify-center rounded-2xl transition-colors shrink-0"
+                style={{ background: "rgba(217,70,239,0.1)", border: "1px solid rgba(217,70,239,0.25)", color: "#d946ef" }}
+                title="Подарить"
+              >
+                <Gift size={18} />
+              </button>
+            </div>
+          </>
+        )}
+        {(!currentUserId || currentUserId === profile.userId) && profile.matchId && (
           <Link href={`/matches/${profile.matchId}`}
             className="vm-gradient-btn w-full py-3.5 rounded-2xl text-white text-sm font-semibold flex items-center justify-center gap-2">
             <MessageCircle size={16} />
             Написать сообщение
           </Link>
-        ) : (
-          <p className="text-center text-xs text-gray-600 italic py-1">
-            Лайкни в ленте, чтобы написать
-          </p>
         )}
 
         {/* ── Bio ── */}
@@ -173,6 +245,16 @@ export function PublicProfileView({
           dayMode={profile.dayMode}
         />
 
+        {/* ── About me ── */}
+        <AboutMeRow
+          hasChildren={profile.hasChildren ?? false}
+          wantsChildren={profile.wantsChildren ?? null}
+          education={profile.education ?? null}
+          relationship={profile.relationship ?? null}
+          occupation={profile.occupation ?? null}
+          profession={profile.profession ?? null}
+        />
+
         {/* ── Languages ── */}
         {profile.languages.length > 0 && (
           <div className="vm-card rounded-2xl p-4">
@@ -186,6 +268,15 @@ export function PublicProfileView({
               ))}
             </div>
           </div>
+        )}
+
+        {/* ── VIP video ── */}
+        {(profile.videoUrl || profile.plan === "VIP") && (
+          <VideoSection
+            videoUrl={profile.videoUrl ?? null}
+            plan={profile.plan}
+            editable={false}
+          />
         )}
 
         {/* ── Photo gallery ── */}

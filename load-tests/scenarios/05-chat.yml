@@ -1,0 +1,52 @@
+# Scenario 05: Chat — 100 / 300 / 500 concurrent message senders
+# Tests: POST /api/messages/[matchId]
+# Each message write triggers Prisma INSERT + Pusher event.
+# Rate limited: 30 messages/min per user.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Ramp — 100 users chatting"
+      duration: 60
+      arrivalRate: 5
+      rampTo: 100
+    - name: "Sustained — 100 users"
+      duration: 120
+      arrivalRate: 100
+    - name: "Burst — 300 users"
+      duration: 60
+      arrivalRate: 300
+    - name: "Peak — 500 users"
+      duration: 60
+      arrivalRate: 500
+    - name: "Recovery"
+      duration: 60
+      arrivalRate: 10
+  http:
+    timeout: 10
+  ensure:
+    p95: 500
+    p99: 1500
+    maxErrorRate: 3
+
+scenarios:
+  - name: "Send message"
+    flow:
+      - post:
+          url: "/api/messages/{{ $processEnvironment.TEST_MATCH_ID }}"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            content: "Тестовое сообщение нагрузочного теста {{ $randomNumber(1, 9999) }}"
+          expect:
+            - statusCode: [200, 201, 401, 429]
+
+  - name: "Read messages (GET)"
+    flow:
+      - get:
+          url: "/api/messages/{{ $processEnvironment.TEST_MATCH_ID }}"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]

@@ -31,26 +31,41 @@ export function getZodiac(birthDate: Date | string): { sign: string; emoji: stri
 
 // ─── Subscription plan ──────────────────────────────────────────────────────────
 
-export type Plan = "FREE" | "LITE" | "PLUS" | "VIP";
+export type Plan = "FREE" | "PLUS" | "VIP";
 
 export const PLAN_META: Record<Plan, { label: string; isPremium: boolean }> = {
   FREE: { label: "Free", isPremium: false },
-  LITE: { label: "Lite", isPremium: false },
   PLUS: { label: "Plus", isPremium: true },
   VIP:  { label: "VIP",  isPremium: true },
 };
 
 // Resolve the effective plan from a subscription record (null = FREE).
-export function resolvePlan(sub: { plan: string; isActive: boolean; endDate: Date } | null): Plan {
+// Handles: isLifetime (no expiry check), LITE legacy records (mapped to PLUS).
+export function resolvePlan(
+  sub: { plan: string; isActive: boolean; endDate: Date | null; isLifetime?: boolean } | null,
+): Plan {
   if (!sub || !sub.isActive) return "FREE";
-  if (new Date(sub.endDate) < new Date()) return "FREE";
-  return (sub.plan as Plan) ?? "FREE";
+  if (!sub.isLifetime && sub.endDate && new Date(sub.endDate) < new Date()) return "FREE";
+  // Legacy LITE → PLUS
+  if (sub.plan === "LITE") return "PLUS";
+  const p = sub.plan as Plan;
+  if (p === "PLUS" || p === "VIP") return p;
+  return "FREE";
 }
 
 // ─── Social signals ──────────────────────────────────────────────────────────────
 
+// Heartbeat fires every 30s. 2 minutes = 4 missed heartbeats = definitively offline.
+const ONLINE_TTL_MS = 2 * 60 * 1000;
+
+export function isEffectivelyOnline(isOnline: boolean, lastSeen: Date | string | null): boolean {
+  if (!isOnline) return false;
+  if (!lastSeen) return false;
+  return Date.now() - new Date(lastSeen).getTime() < ONLINE_TTL_MS;
+}
+
 export function lastSeenLabel(isOnline: boolean, lastSeen: Date | string | null): string {
-  if (isOnline) return "онлайн";
+  if (isEffectivelyOnline(isOnline, lastSeen)) return "онлайн";
   if (!lastSeen) return "не в сети";
   const d = new Date(lastSeen);
   const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);

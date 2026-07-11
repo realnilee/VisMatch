@@ -25,8 +25,21 @@ export async function DELETE(
     return NextResponse.json({ error: "Нельзя удалить последнее фото" }, { status: 400 });
   }
 
+  // Deleting a photo invalidates a previously approved verification
+  const profBefore = await db.profile.findUnique({
+    where: { userId },
+    select: { isVerified: true },
+  });
+
   await db.photo.delete({ where: { id: photoId } });
   await deletePhotos([photo.url]).catch(() => {});
+
+  if (profBefore?.isVerified) {
+    await db.profile.update({
+      where: { userId },
+      data: { isVerified: false, verifyStatus: "PENDING_REVIEW" },
+    });
+  }
 
   // If deleted was main — promote lowest-order remaining to main
   if (photo.isMain) {

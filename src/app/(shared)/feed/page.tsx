@@ -2,6 +2,7 @@ import { auth } from "@/auth";
 import { db, withRetry } from "@/lib/db";
 import { FeedClient } from "@/components/feed/FeedClient";
 import { buildFeedCards, buildGuestFeedCards } from "@/lib/feed";
+import { resolvePlan } from "@/lib/profile-utils";
 
 export default async function FeedPage() {
   const session = await auth();
@@ -29,6 +30,11 @@ export default async function FeedPage() {
     redirect("/onboarding");
   }
 
-  const cards = await buildFeedCards(userId, profile!, {});
-  return <FeedClient initialCards={cards} isGuest={false} />;
+  const [cards, skipCount, sub] = await Promise.all([
+    buildFeedCards(userId, profile!, {}),
+    db.skip.count({ where: { fromUserId: userId } }),
+    db.subscription.findUnique({ where: { userId }, select: { plan: true, isActive: true, endDate: true } }),
+  ]);
+  const plan = resolvePlan(sub ?? null);
+  return <FeedClient initialCards={cards} isGuest={false} hasSkips={skipCount > 0} plan={plan} />;
 }

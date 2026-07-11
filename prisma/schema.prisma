@@ -10,16 +10,18 @@ datasource db {
 
 // ─── Enums ────────────────────────────────────────────────────────────────────
 
-// Only SubscriptionPlan uses enum — it's set programmatically, not from user input.
-// Gender, Orientation, bodyType etc. stay as String because the UI
-// stores Russian text directly ("Мужской", "Гетеро") — converting them
-// to enums would require rewriting all onboarding/feed UI.
-
 enum SubscriptionPlan {
   FREE
   LITE
   PLUS
   VIP
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
 }
 
 enum UserRole {
@@ -34,6 +36,51 @@ enum NotificationType {
   PREMIUM_GRANTED
   VIP_GRANTED
   SYSTEM
+  VERIFIED
+  LIKE
+  SUPERLIKE
+  MATCH
+  NEW_MESSAGE
+  REPORT_RESOLVED
+  TRUST_SCORE_CHANGED
+  GIFT_RECEIVED
+}
+
+enum CoinTransactionType {
+  PURCHASE
+  GIFT_SENT
+  REFUND
+  BONUS
+  ADMIN
+}
+
+enum ReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum LikeStatus {
+  PENDING   // waiting for receiver to respond
+  ACCEPTED  // receiver liked back (match created)
+  DECLINED  // receiver declined — hidden from inbox
+}
+
+enum VerifyStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+  PENDING_REVIEW
+  MANUAL_REVIEW
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  MANUAL_REVIEW
 }
 
 // ─── User ─────────────────────────────────────────────────────────────────────
@@ -45,11 +92,13 @@ model User {
   password      String?
   role          UserRole  @default(USER)
   isBlocked     Boolean   @default(false)
+  isBot         Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  profile        Profile?
-  photos         Photo[]
+  profile              Profile?
+  photos               Photo[]
+  verificationSessions VerificationSession[]
   likesSent      Like[]          @relation("LikesSent")
   likesReceived  Like[]          @relation("LikesReceived")
   matchesA       Match[]         @relation("MatchA")
@@ -60,9 +109,29 @@ model User {
   rouletteQueue  RouletteQueue?
   notifications  Notification[]
   errorLogs      ErrorLog[]
+  skipsSent      Skip[] @relation("SkipsSent")
+  skipsReceived  Skip[] @relation("SkipsReceived")
+  reportsMade    Report[]      @relation("ReportsMade")
+  reportsReceived Report[]     @relation("ReportsReceived")
+  blocksMade     BlockedUser[] @relation("BlocksMade")
+  blocksReceived BlockedUser[] @relation("BlocksReceived")
+  auditLogs      AdminAuditLog[] @relation("AuditLogs")
+  dailyUsage     DailyUsage[]
+  viewsGiven     ProfileView[] @relation("ViewsGiven")
+  viewsReceived  ProfileView[] @relation("ViewsReceived")
+  coinBalance    CoinBalance?
+  coinTransactions CoinTransaction[]
+  giftsSent      UserGift[] @relation("GiftsSent")
+  giftsReceived  UserGift[] @relation("GiftsReceived")
+  boostUsages    BoostUsage[]
+  verificationRequest VerificationRequest?
+  payments       Payment[]
+  emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
 
   @@index([role])
   @@index([isBlocked])
+  @@index([isBot])
   @@index([createdAt])
 }
 
@@ -96,11 +165,11 @@ model Profile {
   interests  String @default("")
 
   // Lifestyle (optional, shown on profile)
-  smoking   String? // "Нет" | "Иногда" | "Да"
-  alcohol   String? // "Нет" | "Иногда" | "Да"
-  sport     String? // "Не занимаюсь" | "Иногда" | "Регулярно"
-  languages String @default("") // comma-separated
-  dayMode   String? // "Жаворонок" | "Сова" | "Зависит от дня"
+  smoking   String?
+  alcohol   String?
+  sport     String?
+  languages String @default("")
+  dayMode   String?
 
   // Location
   occupation String?
@@ -115,16 +184,41 @@ model Profile {
   prefAgeMax     Int    @default(50)
 
   // Status
-  isVerified Boolean   @default(false)
-  isOnline   Boolean   @default(false)
-  lastSeen   DateTime?
-  avatarUrl  String?
-  coverUrl   String?   // hero cover image (separate from avatar)
+  isVerified           Boolean      @default(false)
+  verifyStatus         VerifyStatus @default(NONE)
+  verifyPhoto          String?
+  verifiedAt           DateTime?
+  verificationProvider String?
+  verificationReason   String?
+  isOnline             Boolean      @default(false)
+  lastSeen             DateTime?
+
+  // Life goals & background
+  hasChildren   Boolean @default(false)
+  wantsChildren String?
+  education     String?
+  relationship  String?
+  profession    String?
+
+  // VIP-only video profile
+  videoUrl String?
+
+  // Trust & safety (admin-only)
+  trustScore Int @default(100)
+
+  avatarUrl String?
+  coverUrl  String?
+
+  // Bot personality config (JSON: archetype, traits[], speechStyle, favoriteTopics[])
+  botPersonality String?
+
+  // Daily rewards / streak
+  loginStreak   Int      @default(0)
+  lastLoginDate DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  // Indexes for feed filtering and roulette matching
   @@index([gender])
   @@index([country])
   @@index([city])
@@ -132,8 +226,14 @@ model Profile {
   @@index([birthDate])
   @@index([height])
   @@index([bodyType])
+  @@index([hairColor])
+  @@index([eyeColor])
   @@index([hasTattoos])
   @@index([hasPiercings])
+  @@index([verifyStatus])
+  @@index([lastLoginDate])
+  // Composite index for the main feed query — gender + age range is the most common filter combination
+  @@index([gender, birthDate])
 }
 
 // ─── Photo ────────────────────────────────────────────────────────────────────
@@ -142,12 +242,14 @@ model Photo {
   id         String   @id @default(cuid())
   userId     String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  url        String
-  isMain     Boolean  @default(false)
-  isApproved Boolean  @default(false)
-  order      Int      @default(0)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  url               String
+  isMain            Boolean  @default(false)
+  isApproved        Boolean  @default(false)
+  order             Int      @default(0)
+  moderationStatus  String   @default("APPROVED")
+  moderationReason  String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   @@index([userId])
   @@index([userId, order])
@@ -156,11 +258,12 @@ model Photo {
 // ─── Like ─────────────────────────────────────────────────────────────────────
 
 model Like {
-  id          String   @id @default(cuid())
+  id          String     @id @default(cuid())
   fromUserId  String
   toUserId    String
-  isSuperLike Boolean  @default(false)
-  createdAt   DateTime @default(now())
+  isSuperLike Boolean    @default(false)
+  status      LikeStatus @default(PENDING)
+  createdAt   DateTime   @default(now())
 
   from User @relation("LikesSent",     fields: [fromUserId], references: [id], onDelete: Cascade)
   to   User @relation("LikesReceived", fields: [toUserId],   references: [id], onDelete: Cascade)
@@ -201,7 +304,6 @@ model Message {
   match  Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
   sender User  @relation("MessagesSent", fields: [senderId], references: [id], onDelete: Cascade)
 
-  // Composite index for paginated chat history queries
   @@index([matchId, createdAt])
   @@index([senderId])
 }
@@ -209,19 +311,112 @@ model Message {
 // ─── Subscription ─────────────────────────────────────────────────────────────
 
 model Subscription {
-  id        String           @id @default(cuid())
-  userId    String           @unique
-  plan      SubscriptionPlan @default(FREE)
-  startDate DateTime
-  endDate   DateTime
-  isActive  Boolean          @default(true)
-  createdAt DateTime         @default(now())
-  updatedAt DateTime         @updatedAt
+  id         String             @id @default(cuid())
+  userId     String             @unique
+  plan       SubscriptionPlan   @default(FREE)
+  status     SubscriptionStatus @default(ACTIVE)
+  startDate  DateTime
+  endDate    DateTime?
+  isActive   Boolean            @default(true)
+  isLifetime Boolean            @default(false)
+  stripeCustomerId     String?
+  stripeSubscriptionId String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([isActive])
+  @@index([status])
+}
+
+// ─── BoostUsage ───────────────────────────────────────────────────────────────
+
+model BoostUsage {
+  id     String   @id @default(cuid())
+  userId String
+  usedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, usedAt])
+}
+
+// ─── VerificationRequest ──────────────────────────────────────────────────────
+// Manual badge verification: user submits selfie → admin approves/rejects
+
+model VerificationRequest {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  selfieUrl String
+  status    String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  note      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ─── Payment ──────────────────────────────────────────────────────────────────
+// YooKassa payment record. Created before redirect, updated on webhook.
+
+model Payment {
+  id           String   @id @default(cuid())
+  userId       String
+  yookassaId   String   @unique
+  type         String   // SUBSCRIPTION | COINS
+  amount       Int      // amount in kopecks (₽ * 100)
+  status       String   @default("PENDING") // PENDING | SUCCEEDED | CANCELED
+  metadata     String   @default("{}") // JSON: { plan, coins, packageId }
+  description  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([yookassaId])
+  @@index([status])
+  @@index([type, createdAt])
+}
+
+// ─── DailyUsage ───────────────────────────────────────────────────────────────
+// One row per user per calendar day. Tracks consumable actions with daily limits.
+
+model DailyUsage {
+  id              String @id @default(cuid())
+  userId          String
+  date            String // YYYY-MM-DD (UTC) — string key for efficient daily reset
+  likesCount      Int    @default(0)
+  superLikesCount Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@index([date])
+}
+
+// ─── ProfileView ──────────────────────────────────────────────────────────────
+// Tracks who viewed whose profile. One row per viewer-viewed pair.
+// createdAt is updated on every re-view (upsert pattern).
+
+model ProfileView {
+  id        String   @id @default(cuid())
+  viewerId  String
+  viewedId  String
+  createdAt DateTime @default(now())
+
+  viewer User @relation("ViewsGiven",    fields: [viewerId], references: [id], onDelete: Cascade)
+  viewed User @relation("ViewsReceived", fields: [viewedId], references: [id], onDelete: Cascade)
+
+  @@unique([viewerId, viewedId])
+  @@index([viewedId, createdAt])
+  @@index([viewerId])
 }
 
 // ─── RouletteUsage ────────────────────────────────────────────────────────────
@@ -239,9 +434,6 @@ model RouletteUsage {
 }
 
 // ─── RouletteQueue ────────────────────────────────────────────────────────────
-// Matchmaking queue — one row per user in the queue.
-// Matched pair shares a roomName. Status transitions:
-//   waiting → matched (by matchmaking) → ended (by either party leaving)
 
 enum RouletteQueueStatus {
   waiting
@@ -268,17 +460,112 @@ model RouletteQueue {
 // ─── Notification ─────────────────────────────────────────────────────────────
 
 model Notification {
-  id        String           @id @default(cuid())
-  userId    String
-  type      NotificationType
-  title     String
-  body      String
-  isRead    Boolean          @default(false)
-  createdAt DateTime         @default(now())
+  id         String           @id @default(cuid())
+  userId     String
+  type       NotificationType
+  title      String
+  body       String
+  isRead     Boolean          @default(false)
+  link       String?
+  fromUserId String?
+  createdAt  DateTime         @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isRead])
+  @@index([userId, createdAt])
+}
+
+// ─── VerificationSession ──────────────────────────────────────────────────────
+
+model VerificationSession {
+  id             String             @id @default(cuid())
+  userId         String
+  externalId     String?
+  provider       String             @default("yoti")
+  status         VerificationStatus @default(PENDING)
+  estimatedAge   Int?
+  livenessPassed Boolean?
+  faceMatchScore Float?
+  selfieUrl      String?
+  failureReason  String?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([externalId])
+}
+
+// ─── Skip ─────────────────────────────────────────────────────────────────────
+
+model Skip {
+  id         String   @id @default(cuid())
+  fromUserId String
+  toUserId   String
+  createdAt  DateTime @default(now())
+
+  from User @relation("SkipsSent",     fields: [fromUserId], references: [id], onDelete: Cascade)
+  to   User @relation("SkipsReceived", fields: [toUserId],   references: [id], onDelete: Cascade)
+
+  @@unique([fromUserId, toUserId])
+  @@index([fromUserId])
+}
+
+// ─── Report ───────────────────────────────────────────────────────────────────
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  targetUserId String
+  reason       String
+  comment      String?
+  status       ReportStatus @default(OPEN)
+  resolvedById String?
+  resolvedAt   DateTime?
+  createdAt    DateTime     @default(now())
+
+  reporter User @relation("ReportsMade",     fields: [reporterId],   references: [id], onDelete: Cascade)
+  target   User @relation("ReportsReceived", fields: [targetUserId], references: [id], onDelete: Cascade)
+
+  @@index([targetUserId])
+  @@index([status])
+  @@index([createdAt])
+  @@index([reporterId, targetUserId])
+}
+
+// ─── BlockedUser ──────────────────────────────────────────────────────────────
+
+model BlockedUser {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("BlocksMade",     fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("BlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockerId])
+  @@index([blockedId])
+}
+
+// ─── AdminAuditLog ────────────────────────────────────────────────────────────
+
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  adminId   String
+  targetId  String?
+  action    String
+  details   String?
+  createdAt DateTime @default(now())
+
+  admin User @relation("AuditLogs", fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([targetId])
   @@index([createdAt])
 }
 
@@ -298,4 +585,151 @@ model ErrorLog {
   @@index([createdAt])
   @@index([route])
   @@index([userId])
+}
+
+// ─── Coins ────────────────────────────────────────────────────────────────────
+
+model CoinBalance {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  balance   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions CoinTransaction[]
+
+  @@index([userId])
+}
+
+model CoinTransaction {
+  id          String              @id @default(cuid())
+  userId      String
+  balanceId   String
+  amount      Int
+  type        CoinTransactionType
+  description String?
+  createdAt   DateTime            @default(now())
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  balance CoinBalance @relation(fields: [balanceId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([balanceId])
+  @@index([type])
+}
+
+// ─── Gifts ────────────────────────────────────────────────────────────────────
+
+model Gift {
+  id        String  @id @default(cuid())
+  name      String
+  slug      String  @unique
+  emoji     String
+  price     Int
+  imageUrl  String?
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+
+  userGifts UserGift[]
+
+  @@index([isActive, sortOrder])
+}
+
+model UserGift {
+  id         String   @id @default(cuid())
+  giftId     String
+  senderId   String
+  receiverId String
+  matchId    String?
+  message    String?
+  createdAt  DateTime @default(now())
+
+  gift     Gift  @relation(fields: [giftId], references: [id])
+  sender   User  @relation("GiftsSent",     fields: [senderId],   references: [id], onDelete: Cascade)
+  receiver User  @relation("GiftsReceived", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  @@index([receiverId, createdAt])
+  @@index([senderId])
+  @@index([matchId])
+}
+
+// ─── Email Verification ───────────────────────────────────────────────────────
+
+model EmailVerificationToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}
+
+// ─── Password Reset ───────────────────────────────────────────────────────────
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([token])
+  @@index([userId])
+}
+
+// ─── Support ──────────────────────────────────────────────────────────────────
+
+model SupportTicket {
+  id        String   @id @default(cuid())
+  email     String
+  subject   String
+  message   String
+  status    String   @default("open") // open | in_review | closed
+  createdAt DateTime @default(now())
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+// ─── Bot system ───────────────────────────────────────────────────────────────
+
+// Tracks per-conversation state for a bot: stage, user notes, day counter
+model BotState {
+  id                    String    @id @default(cuid())
+  matchId               String    @unique
+  botUserId             String
+  humanUserId           String
+  conversationStartedAt DateTime  @default(now())
+  stage                 String    @default("active") // active | cooling | ended
+  coolingStartedAt      DateTime?
+  userNotes             String    @default("{}")
+  messageCount          Int       @default(0)
+  updatedAt             DateTime  @updatedAt
+
+  @@index([botUserId])
+  @@index([stage])
+}
+
+// Queue of scheduled bot replies
+model BotPendingReply {
+  id          String   @id @default(cuid())
+  matchId     String
+  botUserId   String
+  humanUserId String
+  scheduledAt DateTime
+  status      String   @default("pending") // pending | processing | done | failed
+  retries     Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  @@index([status, scheduledAt])
+  @@index([matchId])
+  @@index([botUserId])
 }

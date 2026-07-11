@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
   const userId = session.user.id;
 
   // Abuse protection: max 20 join/skip actions per minute (prevents rapid-skip abuse)
-  const rl = rateLimit(`roulette:${userId}`, 20, 60_000);
+  const rl = await rateLimit(`roulette:${userId}`, 20, 60_000);
   if (!rl.ok) {
     return NextResponse.json({ error: "Слишком быстро. Подождите немного." }, { status: 429 });
   }
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
   // Load user profile for display name and matchmaking
   const profile = await db.profile.findUnique({
     where: { userId },
-    select: { displayName: true, avatarUrl: true, city: true, gender: true, birthDate: true },
+    select: { displayName: true, avatarUrl: true, city: true, gender: true, birthDate: true, isVerified: true },
   });
   if (!profile) return NextResponse.json({ error: "Profile not found" }, { status: 404 });
 
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
       user: {
         include: {
           profile: {
-            select: { displayName: true, avatarUrl: true, city: true, birthDate: true, gender: true },
+            select: { displayName: true, avatarUrl: true, city: true, birthDate: true, gender: true, isVerified: true },
           },
         },
       },
@@ -125,6 +125,7 @@ export async function POST(req: NextRequest) {
         avatarUrl: profile.avatarUrl,
         city: profile.city,
         age: myAge,
+        isVerified: profile.isVerified,
       },
     }).catch(() => {});
 
@@ -141,6 +142,7 @@ export async function POST(req: NextRequest) {
         avatarUrl: partner.user.profile?.avatarUrl ?? null,
         city: partner.user.profile?.city ?? null,
         age: partnerAge,
+        isVerified: partner.user.profile?.isVerified ?? false,
       },
     });
   }

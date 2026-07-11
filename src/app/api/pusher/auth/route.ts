@@ -1,8 +1,13 @@
 import { auth } from "@/auth";
+import { db } from "@/lib/db";
 import { pusherServer } from "@/lib/pusher-server";
 import { NextRequest, NextResponse } from "next/server";
 
-// Pusher private channel auth — verifies user is logged in before allowing subscription
+// Pusher private channel auth
+// Allowed channels:
+//   private-chat-{matchId}    — only verified match members (DB-checked)
+//   private-user-{userId}     — only the matching user
+//   private-roulette-{userId} — only the matching user
 export async function POST(req: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) {
@@ -18,12 +23,32 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Missing params" }, { status: 400 });
   }
 
-  // Only allow subscribing to channels that include the user's own match
-  // Channel format: private-chat-{matchId}
-  // Full validation happens in the messages API
-  const authResponse = pusherServer.authorizeChannel(socketId, channelName, {
-    user_id: session.user.id,
-  });
+  const userId = session.user.id;
 
-  return NextResponse.json(authResponse);
+  // Personal notification / roulette channels — only for the owning user
+  if (
+    channelName === `private-user-${userId}` ||
+    channelName === `private-roulette-${userId}`
+  ) {
+    return NextResponse.json(
+      pusherServer.authorizeChannel(socketId, channelName, { user_id: userId })
+    );
+  }
+
+  // Chat channels — verify the requesting user is actually a member of this match
+  if (channelName.startsWith("private-chat-")) {
+    const matchId = channelName.slice("private-chat-".length);
+    const match = await db.match.findUnique({
+      where: { id: matchId },
+      select: { userAId: true, userBId: true },
+    });
+    if (!match || (match.userAId !== userId && match.userBId !== userId)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    return NextResponse.json(
+      pusherServer.authorizeChannel(socketId, channelName, { user_id: userId })
+    );
+  }
+
+  return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 }

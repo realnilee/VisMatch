@@ -1,11 +1,7 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
+import { isAdmin } from "@/lib/admin-auth";
 import { NextRequest, NextResponse } from "next/server";
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function isAdmin(session: any) {
-  return session?.user?.role === "ADMIN";
-}
 
 export async function GET(req: NextRequest) {
   const session = await auth();

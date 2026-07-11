@@ -21,6 +21,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { FeedFilters, type FilterState } from "@/components/feed/FeedFilters";
 import { useRouletteStore } from "@/stores/useRouletteStore";
 import { useRoulettePusher } from "@/hooks/useRoulettePusher";
+import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -47,6 +48,65 @@ export function RouletteClient({ currentUserId, livekitUrl }: Props) {
   const [filters, setFilters] = useState<FilterState | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
+  // ── Camera preview (lobby only) ───────────────────────────────────────────────
+  const previewStreamRef = useRef<MediaStream | null>(null);
+  const [previewReady, setPreviewReady] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+  const [previewMicOn, setPreviewMicOn] = useState(true);
+  const [previewCamOn, setPreviewCamOn] = useState(true);
+
+  // Callback ref so srcObject is set as soon as the <video> element mounts.
+  const videoCallbackRef = useCallback((node: HTMLVideoElement | null) => {
+    if (node && previewStreamRef.current) {
+      node.srcObject = previewStreamRef.current;
+      node.play().catch(() => {}); // mobile browsers ignore autoPlay on MediaStream without explicit play()
+    }
+  }, []);
+
+  useEffect(() => {
+    if (stage !== "lobby" && stage !== "partner_left") {
+      previewStreamRef.current?.getTracks().forEach((t) => t.stop());
+      previewStreamRef.current = null;
+      setPreviewReady(false);
+      setPreviewError(false);
+      return;
+    }
+
+    navigator.mediaDevices
+      .getUserMedia({ video: true, audio: true })
+      .then((stream) => {
+        previewStreamRef.current = stream;
+        setPreviewReady(true);
+        setPreviewError(false);
+        setPreviewMicOn(true);
+        setPreviewCamOn(true);
+      })
+      .catch(() => {
+        setPreviewError(true);
+        setPreviewReady(false);
+      });
+
+    return () => {
+      previewStreamRef.current?.getTracks().forEach((t) => t.stop());
+      previewStreamRef.current = null;
+      setPreviewReady(false);
+    };
+  }, [stage]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  function togglePreviewMic() {
+    if (!previewStreamRef.current) return;
+    const next = !previewMicOn;
+    previewStreamRef.current.getAudioTracks().forEach((t) => { t.enabled = next; });
+    setPreviewMicOn(next);
+  }
+
+  function togglePreviewCam() {
+    if (!previewStreamRef.current) return;
+    const next = !previewCamOn;
+    previewStreamRef.current.getVideoTracks().forEach((t) => { t.enabled = next; });
+    setPreviewCamOn(next);
+  }
+
   // Subscribe to Pusher for real-time match notifications
   useRoulettePusher(currentUserId);
 
@@ -54,12 +114,18 @@ export function RouletteClient({ currentUserId, livekitUrl }: Props) {
   useEffect(() => {
     return () => {
       clearInterval(pollRef.current ?? undefined);
+      previewStreamRef.current?.getTracks().forEach((t) => t.stop());
       fetch("/api/roulette/leave", { method: "POST" }).catch(() => {});
       reset();
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const startSearch = useCallback(async () => {
+    // Stop preview — LiveKit manages its own tracks
+    previewStreamRef.current?.getTracks().forEach((t) => t.stop());
+    previewStreamRef.current = null;
+    setPreviewReady(false);
+
     setStage("searching");
     setError(null);
 
@@ -119,52 +185,157 @@ export function RouletteClient({ currentUserId, livekitUrl }: Props) {
   if (stage === "lobby" || stage === "partner_left") {
     return (
       <>
-        <div className="min-h-[calc(100vh-56px)] flex items-center justify-center px-4 py-8">
-          <div className="w-full max-w-sm">
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="min-h-full flex items-center justify-center px-4 py-6">
+          <div className="w-full max-w-sm flex flex-col gap-4">
+
+            {/* ── Camera self-preview ── */}
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="flex flex-col items-center text-center mb-8"
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
             >
-              <div className="relative mb-5">
-                <div className="w-24 h-24 rounded-3xl flex items-center justify-center"
-                  style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.2), rgba(139,92,246,0.2))", border: "1px solid rgba(217,70,239,0.35)" }}>
-                  <Video size={40} className="text-fuchsia-400" />
+              <div
+                className="relative w-full rounded-2xl overflow-hidden"
+                style={{
+                  aspectRatio: "4/3",
+                  background: "#080810",
+                  border: "1px solid rgba(217,70,239,0.35)",
+                  boxShadow: "0 0 0 1px rgba(217,70,239,0.1), 0 8px 40px rgba(0,0,0,0.6), 0 0 40px rgba(217,70,239,0.08)",
+                }}
+              >
+                {/* Live feed */}
+                {previewReady && previewCamOn ? (
+                  <video
+                    ref={videoCallbackRef}
+                    autoPlay
+                    muted
+                    playsInline
+                    className="absolute inset-0 w-full h-full object-cover"
+                    style={{ transform: "scaleX(-1)" }}
+                  />
+                ) : (
+                  <div
+                    className="absolute inset-0 flex flex-col items-center justify-center gap-3"
+                    style={{ background: "linear-gradient(135deg, #0d0d1a, #130f20)" }}
+                  >
+                    {previewError ? (
+                      <>
+                        <div className="w-14 h-14 rounded-2xl flex items-center justify-center"
+                          style={{ background: "rgba(248,113,113,0.1)", border: "1px solid rgba(248,113,113,0.2)" }}>
+                          <VideoOff size={26} className="text-red-400" />
+                        </div>
+                        <p className="text-gray-600 text-xs text-center leading-relaxed px-6">
+                          Нет доступа к камере.<br />Разрешите доступ в настройках браузера.
+                        </p>
+                      </>
+                    ) : !previewReady ? (
+                      <>
+                        <div className="w-14 h-14 rounded-2xl flex items-center justify-center"
+                          style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.15), rgba(139,92,246,0.15))", border: "1px solid rgba(217,70,239,0.25)" }}>
+                          <div className="w-6 h-6 rounded-full border-2 border-fuchsia-400 border-t-transparent animate-spin" />
+                        </div>
+                        <p className="text-gray-600 text-xs">Загрузка камеры…</p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="w-14 h-14 rounded-2xl flex items-center justify-center"
+                          style={{ background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
+                          <VideoOff size={26} className="text-gray-600" />
+                        </div>
+                        <p className="text-gray-600 text-xs">Камера выключена</p>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {/* "Вы" label */}
+                {previewReady && (
+                  <div
+                    className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-full text-[10px] font-medium select-none"
+                    style={{ background: "rgba(0,0,0,0.55)", backdropFilter: "blur(8px)", border: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.45)" }}
+                  >
+                    Вы
+                  </div>
+                )}
+
+                {/* Bottom gradient so buttons are legible over any background */}
+                <div
+                  className="absolute bottom-0 inset-x-0 h-20 pointer-events-none"
+                  style={{ background: "linear-gradient(to top, rgba(0,0,0,0.72) 0%, transparent 100%)" }}
+                />
+
+                {/* Mic / cam toggles — centred bottom */}
+                <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex items-center gap-3">
+                  <button
+                    onClick={togglePreviewMic}
+                    aria-label={previewMicOn ? "Выключить микрофон" : "Включить микрофон"}
+                    className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 hover:scale-105"
+                    style={{
+                      background: previewMicOn ? "rgba(255,255,255,0.12)" : "rgba(248,113,113,0.28)",
+                      border: `1.5px solid ${previewMicOn ? "rgba(255,255,255,0.22)" : "rgba(248,113,113,0.6)"}`,
+                      backdropFilter: "blur(12px)",
+                      boxShadow: previewMicOn ? "none" : "0 0 12px rgba(248,113,113,0.25)",
+                    }}
+                  >
+                    {previewMicOn ? <Mic size={17} className="text-white" /> : <MicOff size={17} className="text-red-400" />}
+                  </button>
+                  <button
+                    onClick={togglePreviewCam}
+                    aria-label={previewCamOn ? "Выключить камеру" : "Включить камеру"}
+                    className="w-11 h-11 rounded-full flex items-center justify-center transition-all active:scale-90 hover:scale-105"
+                    style={{
+                      background: previewCamOn ? "rgba(255,255,255,0.12)" : "rgba(248,113,113,0.28)",
+                      border: `1.5px solid ${previewCamOn ? "rgba(255,255,255,0.22)" : "rgba(248,113,113,0.6)"}`,
+                      backdropFilter: "blur(12px)",
+                      boxShadow: previewCamOn ? "none" : "0 0 12px rgba(248,113,113,0.25)",
+                    }}
+                  >
+                    {previewCamOn ? <Video size={17} className="text-white" /> : <VideoOff size={17} className="text-red-400" />}
+                  </button>
                 </div>
-                <div className="absolute inset-0 rounded-3xl animate-ping opacity-20"
-                  style={{ background: "rgba(217,70,239,0.3)", animationDuration: "2s" }} />
               </div>
-              <h1 className="text-2xl font-bold text-white mb-2">Видео-рулетка</h1>
-              {stage === "partner_left" ? (
-                <p className="text-amber-400 text-sm">Собеседник покинул чат</p>
-              ) : (
-                <p className="text-gray-400 text-sm leading-relaxed">
-                  Знакомься с новыми людьми прямо сейчас.<br />
-                  Живое общение — каждый следующий может стать особенным.
-                </p>
-              )}
             </motion.div>
 
+            {/* Title */}
             <motion.div
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1 }}
+              className="text-center"
+            >
+              <h1 className="text-xl font-bold text-white mb-1">
+                {stage === "partner_left" ? "Собеседник покинул чат" : "Видео-рулетка"}
+              </h1>
+              <p className="text-gray-500 text-sm">
+                {stage === "partner_left"
+                  ? "Найди следующего — он уже ждёт"
+                  : "Живое общение с новыми людьми"}
+              </p>
+            </motion.div>
+
+            {/* Filters */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
               transition={{ delay: 0.15 }}
-              className="flex justify-center mb-5"
+              className="flex justify-center"
             >
               <FeedFilters onChange={setFilters} />
             </motion.div>
 
-            <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl mb-5 text-xs text-gray-500"
+            {/* Shield notice */}
+            <div className="flex items-start gap-2 px-3 py-2.5 rounded-xl text-xs text-gray-500"
               style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.06)" }}>
               <Shield size={13} className="text-fuchsia-500 mt-0.5 shrink-0" />
               Запись видео-звонков запрещена. Нарушители блокируются навсегда.
             </div>
 
+            {/* Start button */}
             <motion.button
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.25 }}
+              transition={{ delay: 0.2 }}
               onClick={startSearch}
               className="vm-gradient-btn w-full py-4 rounded-2xl text-white font-bold text-base flex items-center justify-center gap-2.5"
             >
@@ -173,12 +344,13 @@ export function RouletteClient({ currentUserId, livekitUrl }: Props) {
               <ChevronRight size={18} />
             </motion.button>
 
-            <p className="text-center text-xs text-gray-600 mt-3">
+            <p className="text-center text-xs text-gray-600">
               Нажимая «Начать», вы соглашаетесь с{" "}
               <button onClick={() => setRulesOpen(true)} className="text-gray-500 underline hover:text-gray-400 transition-colors">
                 правилами чат-рулетки
               </button>
             </p>
+          </div>
           </div>
         </div>
 
@@ -244,7 +416,7 @@ export function RouletteClient({ currentUserId, livekitUrl }: Props) {
 // ── RouletteRoom — renders inside LiveKitRoom context ─────────────────────────
 
 type RouletteRoomProps = {
-  partner: { displayName: string; avatarUrl: string | null; city: string | null; age: number | null };
+  partner: { displayName: string; avatarUrl: string | null; city: string | null; age: number | null; isVerified?: boolean };
   onNext: () => void;
   onEnd: () => void;
 };
@@ -326,7 +498,7 @@ function RouletteRoom({ partner, onNext, onEnd }: RouletteRoomProps) {
   const isConnecting = connectionState === ConnectionState.Connecting || connectionState === ConnectionState.Reconnecting;
 
   return (
-    <div className="flex flex-col lg:flex-row h-[calc(100vh-56px)] gap-0">
+    <div className="flex flex-col lg:flex-row h-full min-h-0 gap-0">
       {/* Video area */}
       <div className="relative flex-1 min-h-0 bg-black flex flex-col">
 
@@ -368,9 +540,12 @@ function RouletteRoom({ partner, onNext, onEnd }: RouletteRoomProps) {
               {partner.displayName[0].toUpperCase()}
             </div>
             <div>
-              <p className="text-white font-semibold text-sm leading-none">
-                {partner.displayName}{partner.age ? `, ${partner.age}` : ""}
-              </p>
+              <div className="flex items-center gap-1.5">
+                <p className="text-white font-semibold text-sm leading-none">
+                  {partner.displayName}{partner.age ? `, ${partner.age}` : ""}
+                </p>
+                {partner.isVerified && <VerifiedBadge size="sm" />}
+              </div>
               {partner.city && <p className="text-gray-400 text-xs mt-0.5">{partner.city}</p>}
             </div>
           </div>
@@ -507,11 +682,16 @@ function RouletteRoom({ partner, onNext, onEnd }: RouletteRoomProps) {
 function RulesModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)" }} onClick={onClose}>
-      <div className="w-full max-w-lg max-h-[80vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl"
-        style={{ background: "#0D0D1A", border: "1px solid rgba(255,255,255,0.08)" }}
-        onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4"
+      style={{ background: "rgba(0,0,0,0.75)", backdropFilter: "blur(6px)", WebkitBackdropFilter: "blur(6px)", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-lg overflow-y-auto rounded-t-3xl sm:rounded-3xl"
+        style={{ maxHeight: "calc(92dvh - env(safe-area-inset-bottom, 0px))", background: "#0D0D1A", border: "1px solid rgba(255,255,255,0.08)" }}
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 flex items-center justify-between px-5 py-4 z-10"
           style={{ background: "#0D0D1A", borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
           <span className="text-white font-semibold text-sm">Правила чат-рулетки VisMatch</span>

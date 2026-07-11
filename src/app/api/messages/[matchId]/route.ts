@@ -1,7 +1,9 @@
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { pusherServer, chatChannel, messageEvent, readEvent } from "@/lib/pusher-server";
+import { pusherServer, chatChannel, messageEvent, readEvent, userChannel, notificationEvent } from "@/lib/pusher-server";
 import { rateLimit } from "@/lib/rate-limit";
+import { moderateText } from "@/lib/moderation";
+import { scheduleBotReply } from "@/lib/bot-engine";
 import { NextRequest, NextResponse } from "next/server";
 
 // Verify the session user is part of the match
@@ -84,7 +86,7 @@ export async function POST(
   if (!session?.user?.id) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   // Spam protection: max 30 messages per minute per user
-  const rl = rateLimit(`msg:${session.user.id}`, 30, 60_000);
+  const rl = await rateLimit(`msg:${session.user.id}`, 30, 60_000);
   if (!rl.ok) {
     return NextResponse.json({ error: "Слишком много сообщений. Подождите немного." }, { status: 429 });
   }
@@ -93,10 +95,29 @@ export async function POST(
   const match = await verifyMatchAccess(session.user.id, matchId);
   if (!match) return NextResponse.json({ error: "Match not found" }, { status: 404 });
 
+  // Block check: prevent messaging if either party has blocked the other
+  const otherId = match.userAId === session.user.id ? match.userBId : match.userAId;
+  const blockExists = await db.blockedUser.findFirst({
+    where: {
+      OR: [
+        { blockerId: session.user.id, blockedId: otherId },
+        { blockerId: otherId, blockedId: session.user.id },
+      ],
+    },
+    select: { blockerId: true },
+  });
+  if (blockExists) {
+    return NextResponse.json({ error: "Переписка недоступна" }, { status: 403 });
+  }
+
   const body = await req.json();
   const content = (body.content ?? "").trim();
   if (!content || content.length > 2000) {
     return NextResponse.json({ error: "Invalid message" }, { status: 400 });
+  }
+  const mod = moderateText(content);
+  if (!mod.ok) {
+    return NextResponse.json({ error: mod.reason }, { status: 422 });
   }
 
   const message = await db.message.create({
@@ -117,6 +138,52 @@ export async function POST(
   // Broadcast to both participants via Pusher
   await pusherServer.trigger(chatChannel(matchId), messageEvent, message)
     .catch(() => {}); // Don't fail if Pusher is temporarily down
+
+  // If recipient is a bot, schedule a reply
+  const otherUser = await db.user.findUnique({ where: { id: otherId }, select: { isBot: true } });
+  if (otherUser?.isBot) {
+    scheduleBotReply(matchId, otherId, session.user.id).catch(() => {});
+  }
+
+  // NEW_MESSAGE notification — only if recipient has no unread notification for this match yet
+  const existingUnread = await db.notification.findFirst({
+    where: { userId: otherId, type: "NEW_MESSAGE", isRead: false, link: `/matches/${matchId}` },
+    select: { id: true },
+  });
+  if (!existingUnread) {
+    const senderProfile = await db.profile.findUnique({
+      where: { userId: session.user.id },
+      select: { displayName: true, avatarUrl: true },
+    });
+    const preview = content.length > 60 ? content.slice(0, 60) + "…" : content;
+    const notifTitle = "Новое сообщение 💬";
+    const notifBody = `${senderProfile?.displayName ?? "Кто-то"}: ${preview}`;
+    const notifLink = `/matches/${matchId}`;
+
+    await db.notification.create({
+      data: {
+        userId: otherId,
+        type: "NEW_MESSAGE",
+        title: notifTitle,
+        body: notifBody,
+        link: notifLink,
+        fromUserId: session.user.id,
+      },
+    });
+
+    await pusherServer
+      .trigger(userChannel(otherId), notificationEvent, {
+        type: "NEW_MESSAGE",
+        title: notifTitle,
+        body: notifBody,
+        link: notifLink,
+        fromUserId: session.user.id,
+        fromName: senderProfile?.displayName ?? null,
+        fromAvatar: senderProfile?.avatarUrl ?? null,
+        createdAt: new Date().toISOString(),
+      })
+      .catch(() => {});
+  }
 
   return NextResponse.json(message, { status: 201 });
 }

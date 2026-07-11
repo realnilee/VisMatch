@@ -10,7 +10,7 @@ type User = {
   isBlocked: boolean;
   createdAt: string | Date;
   profile: { displayName: string; username: string; avatarUrl: string | null; isOnline: boolean } | null;
-  subscription: { plan: string; isActive: boolean; endDate: string | Date } | null;
+  subscription: { plan: string; isActive: boolean; endDate: Date | null } | null;
 };
 
 const PLAN_COLORS: Record<string, string> = {

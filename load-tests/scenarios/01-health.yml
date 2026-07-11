@@ -1,0 +1,59 @@
+# Scenario 01: Health & Ping Baseline
+# Tests: /api/ping, /api/health, /api/feed (guest)
+# No auth required. Safe to run at any time.
+# Goal: establish baseline latency for DB + static pages.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Baseline — 100 users"
+      duration: 60
+      arrivalRate: 5
+      rampTo: 100
+    - name: "Sustained — 100 users"
+      duration: 120
+      arrivalRate: 100
+    - name: "Spike — 500 users"
+      duration: 30
+      arrivalRate: 500
+    - name: "Recovery"
+      duration: 60
+      arrivalRate: 10
+  http:
+    timeout: 10
+  ensure:
+    p99: 2000
+    maxErrorRate: 1
+
+scenarios:
+  - name: "Ping / keepalive"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/ping"
+          expect:
+            - statusCode: 200
+
+  - name: "Full health check (public)"
+    weight: 10
+    flow:
+      - get:
+          url: "/api/health"
+          expect:
+            - statusCode: [200, 503]
+
+  - name: "Guest feed"
+    weight: 50
+    flow:
+      - get:
+          url: "/api/feed"
+          expect:
+            - statusCode: 200
+
+  - name: "Gifts catalog"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/gifts"
+          expect:
+            - statusCode: 200

@@ -1,0 +1,39 @@
+# Stress test — ramps past expected capacity to find breaking point
+# Run ONLY on staging. Stop if error rate exceeds 10%.
+# Run: npx artillery run load-tests/run-stress.yml --target https://staging.vismatch.ru
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Baseline"
+      duration: 60
+      arrivalRate: 50
+    - name: "Load"
+      duration: 60
+      arrivalRate: 200
+    - name: "High Load"
+      duration: 60
+      arrivalRate: 500
+    - name: "Stress"
+      duration: 60
+      arrivalRate: 1000
+    - name: "Breaking Point"
+      duration: 60
+      arrivalRate: 2000
+    - name: "Recovery Check"
+      duration: 120
+      arrivalRate: 50
+  http:
+    timeout: 20
+
+scenarios:
+  - name: "Mixed realistic traffic"
+    flow:
+      - get:
+          url: "/api/feed"
+      - think: 1
+      - get:
+          url: "/api/ping"
+      - think: 2
+      - get:
+          url: "/api/gifts"

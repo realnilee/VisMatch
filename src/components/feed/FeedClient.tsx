@@ -6,11 +6,18 @@ import { FeedFilters, FilterState } from "./FeedFilters";
 import { FeedCard } from "./SwipeCard";
 import { Flame } from "lucide-react";
 
-type Props = { initialCards: FeedCard[]; isGuest?: boolean };
+type Props = { initialCards: FeedCard[]; isGuest?: boolean; hasSkips?: boolean; plan?: string };
 
-export function FeedClient({ initialCards, isGuest = false }: Props) {
+export function FeedClient({ initialCards, isGuest = false, hasSkips = false, plan = "FREE" }: Props) {
   const [filterParams, setFilterParams] = useState<Record<string, string>>({});
   const [activeCount, setActiveCount] = useState(0);
+  const [filterKey, setFilterKey] = useState(0);
+
+  const handleResetFilters = useCallback(() => {
+    setFilterParams({});
+    setActiveCount(0);
+    setFilterKey((k) => k + 1);
+  }, []);
 
   const handleFilterChange = useCallback((filters: FilterState) => {
     const params: Record<string, string> = {};
@@ -71,13 +78,14 @@ export function FeedClient({ initialCards, isGuest = false }: Props) {
                 {activeCount} фильтр{activeCount === 1 ? "" : activeCount < 5 ? "а" : "ов"}
               </span>
             )}
-            <FeedFilters onChange={handleFilterChange} />
+            <FeedFilters key={filterKey} onChange={handleFilterChange} />
           </div>
         </div>
 
-        {/* SwipeStack — takes remaining vertical space on mobile */}
-        <div className="flex-1 min-h-0 sm:block">
-          <SwipeStack initialCards={initialCards} filters={filterParams} isGuest={isGuest} />
+        {/* SwipeStack — takes remaining vertical space on mobile.
+            Must be flex flex-col so SwipeStack's flex-1 root resolves correctly. */}
+        <div className="flex-1 min-h-0 flex flex-col sm:block">
+          <SwipeStack initialCards={initialCards} filters={filterParams} isGuest={isGuest} hasSkips={hasSkips} plan={plan} onResetFilters={handleResetFilters} />
         </div>
       </div>
     </div>

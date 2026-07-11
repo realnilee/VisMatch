@@ -9,8 +9,11 @@ import {
   ShieldCheck, Crown, LogIn, UserPlus,
 } from "lucide-react";
 import { LogoIcon } from "@/components/landing/LogoIcon";
+import { NotificationBell } from "@/components/shared/NotificationBell";
+import { CoinBadge } from "@/components/shared/CoinBadge";
+import { GiftReceivedModal } from "@/components/shared/GiftReceivedModal";
 
-type Plan = "FREE" | "LITE" | "PLUS" | "VIP";
+type Plan = "FREE" | "PLUS" | "VIP";
 
 type Props = {
   isGuest: boolean;
@@ -19,6 +22,9 @@ type Props = {
   displayName: string;
   plan: Plan;
   hasActiveSub: boolean;
+  userId: string | null;
+  initialUnreadCount: number;
+  coinBalance: number;
 };
 
 const APP_NAV = [
@@ -28,7 +34,7 @@ const APP_NAV = [
   { href: "/profile",  icon: User,           label: "Профиль" },
 ];
 
-export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, plan, hasActiveSub }: Props) {
+export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, plan, hasActiveSub, userId, initialUnreadCount, coinBalance }: Props) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -128,6 +134,8 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
             ) : (
               /* Logged-in user */
               <>
+                {/* Coin balance */}
+                {userId && <CoinBadge initialBalance={coinBalance} userId={userId} />}
                 {/* Premium button — hide if has active sub */}
                 {!hasActiveSub && (
                   <Link
@@ -137,6 +145,10 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
                     Премиум
                   </Link>
                 )}
+                {/* Notification bell */}
+                {userId && (
+                  <NotificationBell userId={userId} initialUnreadCount={initialUnreadCount} />
+                )}
                 {/* Avatar */}
                 <Link href="/profile" className="flex items-center gap-2 group">
                   <UserAvatar avatarUrl={avatarUrl} displayName={displayName} plan={plan} />
@@ -145,14 +157,22 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
             )}
           </div>
 
-          {/* Mobile toggle */}
-          <button
-            className="sm:hidden text-gray-400 hover:text-white p-1.5 transition-colors"
-            onClick={() => setMobileOpen((v) => !v)}
-            aria-label="Меню"
-          >
-            {mobileOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
+          {/* Mobile right: coins + bell + hamburger */}
+          <div className="sm:hidden flex items-center gap-1">
+            {!isGuest && userId && (
+              <>
+                <CoinBadge initialBalance={coinBalance} userId={userId} />
+                <NotificationBell userId={userId} initialUnreadCount={initialUnreadCount} />
+              </>
+            )}
+            <button
+              className="text-gray-400 hover:text-white p-1.5 transition-colors"
+              onClick={() => setMobileOpen((v) => !v)}
+              aria-label="Меню"
+            >
+              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
         </div>
 
         {/* Mobile dropdown */}
@@ -193,40 +213,54 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
                     </div>
                   </>
                 ) : (
-                  /* Logged-in mobile */
+                  /* Logged-in mobile — no duplicate of bottom nav */
                   <>
-                    {APP_NAV.map(({ href, icon: Icon, label }) => {
-                      const active = isActive(href);
-                      return (
-                        <Link
-                          key={href}
-                          href={href}
-                          className={`flex items-center gap-3 py-2.5 text-sm border-b border-white/[0.05] last:border-0 transition-colors ${
-                            active ? "text-fuchsia-400" : "text-gray-300 hover:text-white"
-                          }`}
-                        >
-                          <Icon size={16} />
-                          {label}
-                        </Link>
-                      );
-                    })}
+                    {/* Account actions */}
+                    {!hasActiveSub && (
+                      <Link
+                        href="/premium"
+                        className="mb-2 w-full py-3 vm-gradient-btn rounded-xl text-white text-sm font-semibold text-center"
+                      >
+                        Премиум
+                      </Link>
+                    )}
+                    <MobileLink href="/shop"   label="Магазин монет" sub="Купить монеты" />
+                    <MobileLink href="/wallet" label="Кошелёк"        sub="История платежей" />
                     {isAdmin && (
                       <Link
                         href="/admin"
-                        className="flex items-center gap-3 py-2.5 text-sm text-yellow-400"
+                        className="flex items-center gap-3 py-2.5 text-sm text-yellow-400 border-b border-white/[0.05]"
                       >
                         <ShieldCheck size={16} />
                         Админка
                       </Link>
                     )}
-                    {!hasActiveSub && (
-                      <Link
-                        href="/premium"
-                        className="mt-2 w-full py-3 vm-gradient-btn rounded-xl text-white text-sm font-semibold text-center"
-                      >
-                        Премиум
-                      </Link>
-                    )}
+
+                    {/* General links from footer */}
+                    <div className="mt-2 pt-2 border-t border-white/[0.06]">
+                      <MobileLink href="/about"     label="О нас"               />
+                      <MobileLink href="/support"   label="Поддержка"           />
+                      <MobileLink href="/community" label="Правила сообщества"  />
+                    </div>
+
+                    {/* Legal links — compact row */}
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-3 mt-1 border-t border-white/[0.04]">
+                      {([
+                        ["Соглашение", "/terms"],
+                        ["Конфиденциальность", "/privacy"],
+                        ["Оферта", "/offer"],
+                        ["Возврат", "/refund"],
+                        ["Реквизиты", "/legal"],
+                      ] as const).map(([label, href]) => (
+                        <Link
+                          key={href}
+                          href={href}
+                          className="text-[11px] text-gray-600 hover:text-gray-400 transition-colors"
+                        >
+                          {label}
+                        </Link>
+                      ))}
+                    </div>
                   </>
                 )}
               </div>
@@ -241,9 +275,17 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
       {/* Mobile bottom nav for logged-in users */}
       {!isGuest && !isAuthPage && (
         <nav
-          className={`sm:hidden fixed bottom-0 left-0 right-0 z-40 vm-glass border-t border-white/[0.06] flex transition-transform duration-200 ${
+          aria-label="Основная навигация"
+          className={`sm:hidden fixed bottom-0 left-0 right-0 z-40 flex transition-transform duration-200 ${
             /^\/matches\/.+/.test(pathname) ? "translate-y-full pointer-events-none" : ""
           }`}
+          style={{
+            background: "rgba(14,14,28,0.96)",
+            borderTop: "1px solid rgba(255,255,255,0.1)",
+            backdropFilter: "blur(20px)",
+            WebkitBackdropFilter: "blur(20px)",
+            paddingBottom: "env(safe-area-inset-bottom)",
+          }}
         >
           {APP_NAV.map(({ href, icon: Icon, label }) => {
             const active = isActive(href);
@@ -251,8 +293,10 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
               <Link
                 key={href}
                 href={href}
+                aria-label={label}
+                aria-current={active ? "page" : undefined}
                 className={`flex-1 flex flex-col items-center gap-1 py-2.5 transition-colors relative ${
-                  active ? "text-fuchsia-400" : "text-gray-500 hover:text-gray-300"
+                  active ? "text-fuchsia-400" : "text-gray-400 hover:text-gray-200"
                 }`}
               >
                 {active && (
@@ -270,7 +314,7 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
             <Link
               href="/admin"
               className={`flex-1 flex flex-col items-center gap-1 py-2.5 transition-colors relative ${
-                pathname.startsWith("/admin") ? "text-yellow-400" : "text-yellow-600 hover:text-yellow-400"
+                pathname.startsWith("/admin") ? "text-yellow-400" : "text-yellow-500 hover:text-yellow-400"
               }`}
             >
               {pathname.startsWith("/admin") && (
@@ -283,6 +327,8 @@ export function SiteHeaderClient({ isGuest, isAdmin, avatarUrl, displayName, pla
           )}
         </nav>
       )}
+      {/* Gift received realtime modal */}
+      {userId && <GiftReceivedModal userId={userId} />}
     </>
   );
 }

@@ -4,6 +4,7 @@ import { motion, useMotionValue, useTransform, PanInfo } from "motion/react";
 import { Heart, X, MapPin, Zap, Star, ExternalLink } from "lucide-react";
 import Link from "next/link";
 import { PlanBadge } from "@/components/shared/PlanBadge";
+import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import type { Plan } from "@/lib/profile-utils";
 
 export type FeedCard = {
@@ -27,6 +28,7 @@ export type FeedCard = {
   isOnline: boolean;
   isNew: boolean;
   mutualInterests: number;
+  isVerified: boolean;
 };
 
 type Props = {
@@ -85,6 +87,8 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
 
   return (
     <motion.div
+      role="article"
+      aria-label={`Профиль ${card.displayName}, ${card.age} лет`}
       className="absolute inset-0 rounded-3xl overflow-hidden cursor-grab active:cursor-grabbing select-none"
       style={{ x, y, rotate, opacity: cardOpacity, zIndex: 20 }}
       drag
@@ -129,11 +133,12 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
 
       {/* Status signals — top right */}
       <div className="absolute top-4 right-4 flex flex-col items-end gap-1.5">
-        {card.plan !== "FREE" && card.plan !== "LITE" && <PlanBadge plan={card.plan} size="md" />}
+        {card.isVerified && <VerifiedBadge size="sm" />}
+        {card.plan !== "FREE" && <PlanBadge plan={card.plan} size="md" />}
         {card.isOnline && (
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full backdrop-blur-sm text-xs text-gray-200"
             style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(74,222,128,0.3)" }}>
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400 vm-online-dot" />
             онлайн
           </div>
         )}
@@ -225,23 +230,35 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
 
         {/* Action buttons */}
         <div className="flex gap-3 justify-center pt-1">
-          <button onClick={onSkip}
-            className="w-14 h-14 rounded-full flex items-center justify-center transition-all active:scale-90 hover:scale-105"
-            style={{ background: "rgba(248,113,113,0.12)", border: "1.5px solid rgba(248,113,113,0.5)" }}>
+          <motion.button onClick={onSkip}
+            whileHover={{ scale: 1.12, boxShadow: "0 0 20px rgba(248,113,113,0.3)" }}
+            whileTap={{ scale: 0.9 }}
+            transition={{ type: "spring", stiffness: 400, damping: 18 }}
+            className="w-14 h-14 rounded-full flex items-center justify-center"
+            style={{ background: "rgba(248,113,113,0.12)", border: "1.5px solid rgba(248,113,113,0.5)" }}
+            aria-label="Пропустить">
             <X size={22} className="text-red-400" />
-          </button>
+          </motion.button>
           {onSuperLike && (
-            <button onClick={onSuperLike}
-              className="w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-90 hover:scale-105 self-center"
-              style={{ background: "rgba(250,204,21,0.12)", border: "1.5px solid rgba(250,204,21,0.4)" }}>
+            <motion.button onClick={onSuperLike}
+              whileHover={{ scale: 1.15, boxShadow: "0 0 20px rgba(250,204,21,0.3)" }}
+              whileTap={{ scale: 0.88 }}
+              transition={{ type: "spring", stiffness: 400, damping: 18 }}
+              className="w-12 h-12 rounded-full flex items-center justify-center self-center"
+              style={{ background: "rgba(250,204,21,0.12)", border: "1.5px solid rgba(250,204,21,0.4)" }}
+              aria-label="Суперлайк">
               <Star size={18} className="text-yellow-400" />
-            </button>
+            </motion.button>
           )}
-          <button onClick={onLike}
-            className="w-14 h-14 rounded-full flex items-center justify-center transition-all active:scale-90 hover:scale-105"
-            style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.3), rgba(139,92,246,0.3))", border: "1.5px solid rgba(217,70,239,0.6)" }}>
+          <motion.button onClick={onLike}
+            whileHover={{ scale: 1.12, boxShadow: "0 0 20px rgba(217,70,239,0.4)" }}
+            whileTap={{ scale: 0.9 }}
+            transition={{ type: "spring", stiffness: 400, damping: 18 }}
+            className="w-14 h-14 rounded-full flex items-center justify-center"
+            style={{ background: "linear-gradient(135deg, rgba(217,70,239,0.3), rgba(139,92,246,0.3))", border: "1.5px solid rgba(217,70,239,0.6)" }}
+            aria-label="Лайк">
             <Heart size={22} className="text-fuchsia-400" />
-          </button>
+          </motion.button>
         </div>
       </div>
     </motion.div>

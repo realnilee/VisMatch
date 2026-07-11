@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronUp, Send, Loader2 } from "lucide-react";
+import { TurnstileWidget } from "@/components/shared/Turnstile";
 
 const FAQ = [
   {
@@ -61,15 +62,32 @@ const INPUT_STYLE = {
 
 export default function SupportPage() {
   const [form, setForm] = useState({ email: "", subject: "", message: "" });
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
-    await new Promise((r) => setTimeout(r, 1200));
-    setLoading(false);
-    setSent(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...form, turnstileToken }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error ?? "Ошибка. Попробуйте позже.");
+        return;
+      }
+      setSent(true);
+    } catch {
+      setError("Ошибка сети. Проверьте соединение и попробуйте снова.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
@@ -156,8 +174,17 @@ export default function SupportPage() {
                   onBlur={(e) => (e.target.style.borderColor = "rgba(255,255,255,0.08)")}
                 />
               </div>
+              <TurnstileWidget
+                onSuccess={setTurnstileToken}
+                onExpire={() => setTurnstileToken("")}
+                onError={() => setTurnstileToken("")}
+              />
+
+              {error && (
+                <p className="text-red-400 text-xs text-center">{error}</p>
+              )}
               <button
-                type="submit" disabled={loading}
+                type="submit" disabled={loading || !turnstileToken}
                 className="w-full py-3.5 rounded-xl text-white font-semibold text-sm flex items-center justify-center gap-2"
                 style={{ background: "linear-gradient(135deg,#D946EF,#8B5CF6)" }}
               >

@@ -1,0 +1,74 @@
+# Scenario 07: Gifts & Wallet — 1000 gift sends + mass coin purchases
+# ⚠️ Wallet purchases go through YooKassa — do NOT run against production.
+# The /api/payments/create test is safe (just creates the payment intent, no charge).
+# Real webhook tests require YooKassa test mode.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Ramp — gifts"
+      duration: 60
+      arrivalRate: 10
+      rampTo: 200
+    - name: "Sustained — 1000 gift sends"
+      duration: 60
+      arrivalRate: 1000
+    - name: "Wallet stress"
+      duration: 60
+      arrivalRate: 200
+    - name: "Recovery"
+      duration: 30
+      arrivalRate: 10
+  http:
+    timeout: 10
+  ensure:
+    p95: 600
+    maxErrorRate: 5
+
+scenarios:
+  - name: "Browse gift catalog"
+    weight: 40
+    flow:
+      - get:
+          url: "/api/gifts"
+          expect:
+            - statusCode: 200
+            - hasProperty: "gifts"
+
+  - name: "Send gift"
+    weight: 40
+    flow:
+      - post:
+          url: "/api/gifts"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            toUserId: "{{ $processEnvironment.TEST_TARGET_USER_ID }}"
+            giftId: "{{ $processEnvironment.TEST_GIFT_ID }}"
+          expect:
+            - statusCode: [200, 201, 400, 401, 402]
+
+  - name: "Check coin balance"
+    weight: 10
+    flow:
+      - get:
+          url: "/api/coins"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]
+
+  - name: "Create payment intent (no charge)"
+    weight: 10
+    flow:
+      - post:
+          url: "/api/payments/create"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            type: "coins"
+            packageId: "coins_100"
+          expect:
+            - statusCode: [200, 201, 400, 401, 429]

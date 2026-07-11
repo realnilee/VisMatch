@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { resolvePlan, isNewUser, type Plan } from "@/lib/profile-utils";
+import { resolvePlan, isNewUser, isEffectivelyOnline, type Plan } from "@/lib/profile-utils";
 
 type MyProfile = {
   userId: string;
@@ -46,6 +46,7 @@ export type FeedCardData = {
   isOnline: boolean;
   isNew: boolean;
   mutualInterests: number;
+  isVerified: boolean;
 };
 
 // Single source of truth for building feed cards.
@@ -69,6 +70,11 @@ export async function buildFeedCards(
       // Exclude already-liked users via subquery instead of loading all likes into memory
       user: {
         likesReceived: { none: { fromUserId: userId } },
+        skipsReceived: { none: { fromUserId: userId } },
+        // Hide users who blocked me or whom I've blocked
+        blocksReceived: { none: { blockerId: userId } },
+        blocksMade: { none: { blockedId: userId } },
+        isBlocked: false,
       },
       birthDate: { gte: minBirth, lte: maxBirth },
       ...(filters.genders?.length ? { gender: { in: filters.genders } } : {}),
@@ -98,6 +104,9 @@ export async function buildFeedCards(
       interests: true,
       lookingFor: true,
       isOnline: true,
+      lastSeen: true,
+      isVerified: true,
+      trustScore: true,
       user: {
         select: {
           createdAt: true,
@@ -108,17 +117,40 @@ export async function buildFeedCards(
   });
 
   const myInterests = myProfile.interests.split(",").filter(Boolean);
+  const nowMs = Date.now();
 
   const cards = profiles.map((p) => {
-    const age = Math.floor((Date.now() - new Date(p.birthDate).getTime()) / (1000 * 60 * 60 * 24 * 365.25));
+    const age = Math.floor((nowMs - new Date(p.birthDate).getTime()) / (1000 * 60 * 60 * 24 * 365.25));
 
     let score = 0;
+
+    // Preference matches
     if (myProfile.prefGender.split(",").includes(p.gender)) score += 30;
     if (myProfile.prefBodyTypes.split(",").includes(p.bodyType ?? "")) score += 20;
     if (age >= myProfile.prefAgeMin && age <= myProfile.prefAgeMax) score += 20;
+
+    // Mutual interests (up to 30 pts)
     const theirInterests = p.interests.split(",").filter(Boolean);
     const mutual = myInterests.filter((i) => theirInterests.includes(i));
     score += Math.min(mutual.length * 5, 30);
+
+    // Verification bonus (+10)
+    if (p.isVerified) score += 10;
+
+    // Activity bonus: uses lastSeen TTL to prevent stale isOnline from inflating scores
+    const effectivelyOnline = isEffectivelyOnline(p.isOnline, p.lastSeen);
+    if (effectivelyOnline) {
+      score += 15;
+    } else if (p.lastSeen) {
+      const minsAgo = (nowMs - new Date(p.lastSeen).getTime()) / 60_000;
+      if (minsAgo < 60) score += 10;
+      else if (minsAgo < 1440) score += 5;
+    }
+
+    // Trust signal (internal, admin-only — never exposed to UI).
+    // trustScore 0–100, contributes 0–15 pts. Low trust → lower feed rank.
+    const trustBonus = Math.round(((p.trustScore ?? 100) / 100) * 15);
+    score += trustBonus;
 
     const plan = resolvePlan(p.user.subscription);
 
@@ -140,13 +172,14 @@ export async function buildFeedCards(
       lookingFor: p.lookingFor.split(",").filter(Boolean),
       matchScore: Math.min(score, 100),
       plan,
-      isOnline: p.isOnline,
+      isOnline: effectivelyOnline,
       isNew: isNewUser(p.user.createdAt),
       mutualInterests: mutual.length,
+      isVerified: p.isVerified,
     };
   });
 
-  // VIP/PLUS get a small priority boost in ordering, then sort by score.
+  // Plan priority first, then composite compatibility score.
   cards.sort((a, b) => {
     const aPrio = a.plan === "VIP" ? 2 : a.plan === "PLUS" ? 1 : 0;
     const bPrio = b.plan === "VIP" ? 2 : b.plan === "PLUS" ? 1 : 0;
@@ -179,6 +212,8 @@ export async function buildGuestFeedCards(): Promise<FeedCardData[]> {
       interests: true,
       lookingFor: true,
       isOnline: true,
+      lastSeen: true,
+      isVerified: true,
       user: {
         select: {
           createdAt: true,
@@ -209,9 +244,10 @@ export async function buildGuestFeedCards(): Promise<FeedCardData[]> {
       lookingFor: p.lookingFor.split(",").filter(Boolean),
       matchScore: 0,
       plan,
-      isOnline: p.isOnline,
+      isOnline: isEffectivelyOnline(p.isOnline, p.lastSeen),
       isNew: isNewUser(p.user.createdAt),
       mutualInterests: 0,
+      isVerified: p.isVerified,
     };
   });
 }

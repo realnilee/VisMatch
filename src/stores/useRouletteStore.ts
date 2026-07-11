@@ -7,6 +7,7 @@ export type RoulettePartner = {
   avatarUrl: string | null;
   city: string | null;
   age: number | null;
+  isVerified?: boolean;
 };
 
 export type RouletteSession = {

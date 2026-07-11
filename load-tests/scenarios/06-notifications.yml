@@ -1,0 +1,56 @@
+# Scenario 06: Notifications — mass read + mark-as-read
+# Tests: GET /api/notifications, PATCH /api/notifications (mark read)
+# Cursor-based pagination; tests DB index on (userId, createdAt).
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Ramp — 200 users"
+      duration: 60
+      arrivalRate: 10
+      rampTo: 200
+    - name: "Sustained"
+      duration: 120
+      arrivalRate: 200
+    - name: "Spike — 500 users"
+      duration: 30
+      arrivalRate: 500
+  http:
+    timeout: 10
+  ensure:
+    p95: 400
+    maxErrorRate: 2
+
+scenarios:
+  - name: "Fetch notifications"
+    weight: 70
+    flow:
+      - get:
+          url: "/api/notifications?limit=20"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]
+
+  - name: "Fetch next page (cursor)"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/notifications?limit=20&cursor={{ $processEnvironment.TEST_CURSOR_ID }}"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+          expect:
+            - statusCode: [200, 401]
+
+  - name: "Mark all as read"
+    weight: 10
+    flow:
+      - patch:
+          url: "/api/notifications"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            all: true
+          expect:
+            - statusCode: [200, 401]

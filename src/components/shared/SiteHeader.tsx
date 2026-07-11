@@ -14,24 +14,40 @@ export async function SiteHeader() {
   let plan = "FREE";
   let isAdmin = false;
   let hasActiveSub = false;
+  let userId: string | null = null;
+  let initialUnreadCount = 0;
+  let coinBalance = 0;
 
   if (session?.user?.id) {
-    isAdmin = (session.user as { role?: string }).role === "ADMIN";
+    userId = session.user.id;
 
-    const user = await db.user.findUnique({
-      where: { id: session.user.id },
-      select: {
-        profile: { select: { avatarUrl: true, displayName: true } },
-        subscription: { select: { plan: true, isActive: true, endDate: true } },
-      },
-    });
+    try {
+      const [user, unreadCount, balanceRecord] = await Promise.all([
+        db.user.findUnique({
+          where: { id: session.user.id },
+          select: {
+            role: true,
+            profile: { select: { avatarUrl: true, displayName: true } },
+            subscription: { select: { plan: true, isActive: true, endDate: true } },
+          },
+        }),
+        db.notification.count({ where: { userId: session.user.id, isRead: false } }),
+        db.coinBalance.findUnique({ where: { userId: session.user.id }, select: { balance: true } }),
+      ]);
 
-    if (user) {
-      avatarUrl = user.profile?.avatarUrl ?? null;
-      displayName = user.profile?.displayName ?? session.user.email ?? "";
-      const resolved = resolvePlan(user.subscription);
-      plan = resolved;
-      hasActiveSub = resolved !== "FREE" && resolved !== "LITE";
+      if (user) {
+        isAdmin = user.role === "ADMIN";
+        avatarUrl = user.profile?.avatarUrl ?? null;
+        displayName = user.profile?.displayName ?? session.user.email ?? "";
+        const resolved = resolvePlan(user.subscription);
+        plan = resolved;
+        hasActiveSub = resolved !== "FREE";
+      }
+      initialUnreadCount = unreadCount;
+      coinBalance = balanceRecord?.balance ?? 0;
+    } catch (err) {
+      // DB cold start (Neon) — render header with defaults, page stays functional
+      console.error("[SiteHeader] DB error:", err);
     }
   }
 
@@ -43,8 +59,11 @@ export async function SiteHeader() {
       isAdmin={isAdmin}
       avatarUrl={avatarUrl}
       displayName={displayName}
-      plan={plan as "FREE" | "LITE" | "PLUS" | "VIP"}
+      plan={plan as "FREE" | "PLUS" | "VIP"}
       hasActiveSub={hasActiveSub}
+      userId={userId}
+      initialUnreadCount={initialUnreadCount}
+      coinBalance={coinBalance}
     />
   );
 }

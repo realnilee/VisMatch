@@ -1,8 +1,10 @@
 "use server";
 
+import bcrypt from "bcryptjs";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { deleteUserFolder } from "@/lib/storage";
+import { moderateFields } from "@/lib/moderation";
 
 interface ProfileUpdateData {
   displayName: string;
@@ -19,11 +21,27 @@ interface ProfileUpdateData {
   sport?: string;
   languages?: string[];
   dayMode?: string;
+  occupation?: string;
+  profession?: string;
+  education?: string;
+  relationship?: string;
+  wantsChildren?: string;
+  hasChildren?: boolean;
 }
 
 export async function updateProfile(data: ProfileUpdateData) {
   const session = await auth();
   if (!session?.user?.id) return { error: "Не авторизован" };
+
+  const mod = moderateFields({
+    displayName: data.displayName,
+    bio: data.bio,
+    city: data.city,
+    bodyType: data.bodyType,
+    hairColor: data.hairColor,
+    eyeColor: data.eyeColor,
+  });
+  if (!mod.ok) return { error: mod.reason! };
 
   await db.profile.update({
     where: { userId: session.user.id },
@@ -42,6 +60,12 @@ export async function updateProfile(data: ProfileUpdateData) {
       sport: data.sport || null,
       languages: data.languages ? data.languages.join(",") : undefined,
       dayMode: data.dayMode || null,
+      occupation: data.occupation || null,
+      profession: data.profession || null,
+      education: data.education || null,
+      relationship: data.relationship || null,
+      wantsChildren: data.wantsChildren || null,
+      hasChildren: data.hasChildren ?? undefined,
     },
   });
 
@@ -57,6 +81,27 @@ export async function deleteAccount() {
   // Clean up Storage photos first (best-effort), then cascade-delete the user.
   await deleteUserFolder(userId);
   await db.user.delete({ where: { id: userId } });
+
+  return { success: true };
+}
+
+export async function changePassword(currentPassword: string, newPassword: string) {
+  const session = await auth();
+  if (!session?.user?.id) return { error: "Не авторизован" };
+
+  if (newPassword.length < 8) return { error: "Пароль должен быть не менее 8 символов" };
+
+  const user = await db.user.findUnique({
+    where: { id: session.user.id },
+    select: { password: true },
+  });
+  if (!user?.password) return { error: "Смена пароля недоступна для этого аккаунта" };
+
+  const valid = await bcrypt.compare(currentPassword, user.password);
+  if (!valid) return { error: "Неверный текущий пароль" };
+
+  const hash = await bcrypt.hash(newPassword, 12);
+  await db.user.update({ where: { id: session.user.id }, data: { password: hash } });
 
   return { success: true };
 }

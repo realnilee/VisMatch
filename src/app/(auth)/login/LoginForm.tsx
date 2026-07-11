@@ -5,14 +5,16 @@ import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, ArrowRight, Loader2 } from "lucide-react";
+import { TurnstileWidget } from "@/components/shared/Turnstile";
 
 export function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPass, setShowPass] = useState(false);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [email,          setEmail]          = useState("");
+  const [password,       setPassword]       = useState("");
+  const [showPass,       setShowPass]       = useState(false);
+  const [error,          setError]          = useState("");
+  const [loading,        setLoading]        = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -22,6 +24,7 @@ export function LoginForm() {
     const res = await signIn("credentials", {
       email,
       password,
+      turnstileToken,
       redirect: false,
     });
 
@@ -29,6 +32,7 @@ export function LoginForm() {
 
     if (res?.error) {
       setError("Неверный email или пароль");
+      setTurnstileToken(""); // force re-challenge
     } else {
       router.push("/feed");
       router.refresh();
@@ -37,7 +41,7 @@ export function LoginForm() {
 
   const inputStyle = {
     background: "rgba(255,255,255,0.05)",
-    border: "1px solid rgba(255,255,255,0.08)",
+    border:     "1px solid rgba(255,255,255,0.08)",
   };
 
   return (
@@ -57,12 +61,18 @@ export function LoginForm() {
             className="w-full rounded-xl px-4 py-3 text-sm text-white placeholder:text-gray-600 outline-none transition-colors"
             style={inputStyle}
             onFocus={(e) => (e.target.style.borderColor = "rgba(217,70,239,0.45)")}
-            onBlur={(e) => (e.target.style.borderColor = "rgba(255,255,255,0.08)")}
+            onBlur={(e)  => (e.target.style.borderColor = "rgba(255,255,255,0.08)")}
           />
         </div>
 
         <div>
-          <label className="block text-xs text-gray-400 mb-1.5">Пароль</label>
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-xs text-gray-400">Пароль</label>
+            <Link href="/forgot-password"
+              className="text-[11px] text-fuchsia-400 hover:text-fuchsia-300 transition-colors">
+              Забыли пароль?
+            </Link>
+          </div>
           <div className="relative">
             <input
               type={showPass ? "text" : "password"}
@@ -73,7 +83,7 @@ export function LoginForm() {
               className="w-full rounded-xl px-4 py-3 pr-10 text-sm text-white placeholder:text-gray-600 outline-none transition-colors"
               style={inputStyle}
               onFocus={(e) => (e.target.style.borderColor = "rgba(217,70,239,0.45)")}
-              onBlur={(e) => (e.target.style.borderColor = "rgba(255,255,255,0.08)")}
+              onBlur={(e)  => (e.target.style.borderColor = "rgba(255,255,255,0.08)")}
             />
             <button
               type="button"
@@ -85,20 +95,22 @@ export function LoginForm() {
           </div>
         </div>
 
+        <TurnstileWidget
+          onSuccess={setTurnstileToken}
+          onExpire={() => setTurnstileToken("")}
+        />
+
         {error && <p className="text-red-400 text-xs text-center">{error}</p>}
 
         <button
           type="submit"
-          disabled={loading}
-          className="vm-gradient-btn mt-1 flex items-center justify-center gap-2 text-white font-semibold py-3.5 rounded-xl text-sm"
+          disabled={loading || !turnstileToken}
+          className="vm-gradient-btn mt-1 flex items-center justify-center gap-2 text-white font-semibold py-3.5 rounded-xl text-sm disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? (
             <Loader2 size={16} className="animate-spin" />
           ) : (
-            <>
-              Войти
-              <ArrowRight size={15} />
-            </>
+            <>Войти <ArrowRight size={15} /></>
           )}
         </button>
       </form>

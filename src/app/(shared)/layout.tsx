@@ -5,7 +5,7 @@ import { DbKeepAlive } from "@/components/shared/DbKeepAlive";
 /** Layout for pages accessible by both guests and authenticated users (feed, roulette) */
 export default function SharedLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex flex-col relative" style={{ backgroundColor: "#0A0A14", minHeight: "100dvh" }}>
+    <div className="flex flex-col relative" style={{ backgroundColor: "#0A0A14", height: "100dvh", overflow: "hidden" }}>
       {/* Ambient glow */}
       <div className="pointer-events-none fixed inset-0 z-0">
         <div style={{
@@ -26,7 +26,7 @@ export default function SharedLayout({ children }: { children: React.ReactNode }
       <SiteHeader />
       <DbKeepAlive />
 
-      <main className="flex-1 min-h-0 relative z-10 flex flex-col overflow-hidden">{children}</main>
+      <main className="flex-1 min-h-0 relative flex flex-col overflow-hidden">{children}</main>
 
       <div className="relative z-10 sm:block hidden">
         <SiteFooter />

@@ -1,0 +1,84 @@
+# Scenario 02: Feed API — the most critical read path
+# Tests authenticated feed with filters at 200 / 500 / 1000 concurrent users.
+# Requires: valid session cookies in data/users.csv
+#
+# To set up: run the login flow first to capture session cookies.
+# Alternatively, create long-lived test tokens manually.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Ramp — 200 users"
+      duration: 60
+      arrivalRate: 10
+      rampTo: 200
+    - name: "Sustained — 200 users"
+      duration: 120
+      arrivalRate: 200
+    - name: "Spike — 500 users"
+      duration: 60
+      arrivalRate: 500
+    - name: "Peak — 1000 users (stress)"
+      duration: 60
+      arrivalRate: 1000
+    - name: "Recovery"
+      duration: 60
+      arrivalRate: 20
+  http:
+    timeout: 15
+  ensure:
+    p95: 1000
+    p99: 3000
+    maxErrorRate: 2
+  payload:
+    path: "../data/users.csv"
+    fields:
+      - email
+      - password
+
+scenarios:
+  - name: "Guest feed (no auth)"
+    weight: 40
+    flow:
+      - get:
+          url: "/api/feed"
+          expect:
+            - statusCode: 200
+            - hasProperty: "cards"
+
+  - name: "Feed with gender filter"
+    weight: 30
+    flow:
+      - get:
+          url: "/api/feed?genders=Женский&ageMin=18&ageMax=35"
+          expect:
+            - statusCode: 200
+
+  - name: "Feed with multiple filters"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/feed?genders=Женский&ageMin=20&ageMax=30&bodyTypes=Стройное&hasTattoos=false"
+          expect:
+            - statusCode: 200
+
+  - name: "Authenticated feed"
+    weight: 10
+    flow:
+      # Login first
+      - post:
+          url: "/api/auth/callback/credentials"
+          json:
+            email: "{{ email }}"
+            password: "{{ password }}"
+            csrfToken: ""
+          capture:
+            - header: "set-cookie"
+              as: sessionCookie
+      # Then hit the feed with the session
+      - get:
+          url: "/api/feed"
+          headers:
+            Cookie: "{{ sessionCookie }}"
+          expect:
+            - statusCode: 200

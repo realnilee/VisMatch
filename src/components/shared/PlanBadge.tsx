@@ -3,10 +3,8 @@ import type { Plan } from "@/lib/profile-utils";
 
 type Props = { plan: Plan; size?: "sm" | "md" };
 
-// Visible status badge. FREE/LITE render nothing inline (no badge).
-// PLUS = subtle gradient chip, VIP = animated glowing chip.
 export function PlanBadge({ plan, size = "sm" }: Props) {
-  if (plan === "FREE" || plan === "LITE") return null;
+  if (plan === "FREE") return null;
 
   const px = size === "sm" ? "px-1.5 py-0.5" : "px-2.5 py-1";
   const text = size === "sm" ? "text-[9px]" : "text-[11px]";

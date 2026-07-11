@@ -1,10 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { motion } from "motion/react";
 import { Camera, MapPin, Edit, Star, Zap, Share2 } from "lucide-react";
 import { Avatar } from "@/components/shared/Avatar";
 import { PlanBadge } from "@/components/shared/PlanBadge";
+import { VerifiedBadge } from "@/components/ui/VerifiedBadge";
 import type { Plan } from "@/lib/profile-utils";
 
 type Props = {
@@ -90,7 +91,7 @@ export function ProfileHero({
         {isOnline && (
           <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
             style={{ background: "rgba(0,0,0,0.6)", border: "1px solid rgba(74,222,128,0.5)", color: "#4ade80", backdropFilter: "blur(8px)" }}>
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400 vm-online-dot" />
             Онлайн
           </div>
         )}
@@ -104,7 +105,9 @@ export function ProfileHero({
               disabled={coverLoading}
               className="w-8 h-8 rounded-full flex items-center justify-center transition-all hover:bg-white/20 active:scale-90"
               style={{ background: "rgba(0,0,0,0.55)", border: "1px solid rgba(255,255,255,0.15)", backdropFilter: "blur(8px)" }}
+              aria-label="Изменить обложку"
               title="Изменить обложку"
+              suppressHydrationWarning
             >
               {coverLoading
                 ? <div className="w-3.5 h-3.5 rounded-full border-2 border-white/40 border-t-white animate-spin" />
@@ -131,14 +134,7 @@ export function ProfileHero({
         {/* Name + verified */}
         <div className="flex items-center gap-2 flex-wrap mb-0.5">
           <h1 className="text-xl font-bold text-white leading-none">{displayName}, {age}</h1>
-          {isVerified && (
-            <span className="flex items-center justify-center w-5 h-5 rounded-full shrink-0"
-              style={{ background: "rgba(59,130,246,0.2)" }} title="Верифицирован">
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                <path d="M1.5 5L4 7.5L8.5 2.5" stroke="#60a5fa" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
-              </svg>
-            </span>
-          )}
+          {isVerified && <VerifiedBadge size="sm" />}
         </div>
 
         {/* Username + zodiac */}
@@ -190,6 +186,11 @@ function CompletenessRing({ value }: { value: number }) {
   const r = 20;
   const circ = 2 * Math.PI * r;
   const color = value >= 80 ? "#4ade80" : value >= 50 ? "#D946EF" : "#f59e0b";
+  // Defer animation until after hydration — prevents SSR/CSR style mismatch on
+  // motion.circle's strokeDashoffset which Framer Motion serializes differently
+  // in server vs client contexts.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => { setMounted(true); }, []);
 
   return (
     <div className="flex flex-col items-center gap-0.5">
@@ -199,9 +200,9 @@ function CompletenessRing({ value }: { value: number }) {
           <motion.circle
             cx="24" cy="24" r={r}
             fill="none" stroke={color} strokeWidth="3" strokeLinecap="round"
-            strokeDasharray={`${circ}`}
-            initial={{ strokeDashoffset: circ }}
-            animate={{ strokeDashoffset: circ - (value / 100) * circ }}
+            strokeDasharray={circ}
+            initial={false}
+            animate={{ strokeDashoffset: mounted ? circ - (value / 100) * circ : circ }}
             transition={{ duration: 1, ease: "easeOut", delay: 0.2 }}
             style={{ filter: `drop-shadow(0 0 3px ${color}88)` }}
           />
@@ -288,6 +289,48 @@ export function LifestyleRow({ smoking, alcohol, sport, dayMode }: {
         {items.map(({ key, label, val }) => (
           <div key={key} className="flex items-center gap-2">
             <span className="text-base">{LIFESTYLE_ICONS[key]}</span>
+            <div>
+              <p className="text-[11px] text-gray-500">{label}</p>
+              <p className="text-sm text-white font-medium">{val}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const EDUCATION_LABELS: Record<string, string> = {
+  School: "Школа", College: "Колледж", Bachelor: "Бакалавр",
+  Master: "Магистр", PhD: "PhD / Кандидат", Other: "Другое",
+};
+
+export function AboutMeRow({
+  hasChildren, wantsChildren, education, relationship, occupation, profession,
+}: {
+  hasChildren: boolean;
+  wantsChildren: string | null;
+  education: string | null;
+  relationship: string | null;
+  occupation: string | null;
+  profession?: string | null;
+}) {
+  const items = [
+    education    ? { icon: "🎓", label: "Образование",    val: EDUCATION_LABELS[education] ?? education } : null,
+    occupation   ? { icon: "💼", label: "Работа",          val: occupation   } : null,
+    profession   ? { icon: "🔬", label: "Специальность",  val: profession   } : null,
+    relationship ? { icon: "💑", label: "Отношения",       val: relationship } : null,
+    wantsChildren ? { icon: "👶", label: "Хочет детей",    val: wantsChildren } : null,
+    hasChildren  ? { icon: "🧒", label: "Есть дети",       val: "Да"         } : null,
+  ].filter(Boolean) as { icon: string; label: string; val: string }[];
+  if (!items.length) return null;
+  return (
+    <div className="vm-card rounded-2xl p-4">
+      <p className="text-xs text-gray-500 uppercase tracking-wider mb-3">О себе</p>
+      <div className="grid grid-cols-2 gap-3">
+        {items.map(({ icon, label, val }) => (
+          <div key={label} className="flex items-center gap-2">
+            <span className="text-base">{icon}</span>
             <div>
               <p className="text-[11px] text-gray-500">{label}</p>
               <p className="text-sm text-white font-medium">{val}</p>

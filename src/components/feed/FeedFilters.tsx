@@ -5,16 +5,13 @@ import { createPortal } from "react-dom";
 import { SlidersHorizontal, X, ChevronDown, ChevronUp } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
-const BODY_TYPES = ["slim", "average", "athletic", "curvy", "plus"];
-const BODY_TYPE_LABELS: Record<string, string> = { slim: "Стройное", average: "Среднее", athletic: "Спортивное", curvy: "Пышное", plus: "Plus size" };
-const HAIR_COLORS = ["black", "brown", "blonde", "red", "gray", "other"];
-const HAIR_LABELS: Record<string, string> = { black: "Чёрные", brown: "Каштановые", blonde: "Светлые", red: "Рыжие", gray: "Седые", other: "Другие" };
-const HAIR_DOTS: Record<string, string> = { black: "#1a1a1a", brown: "#6b3a2a", blonde: "#f5d78e", red: "#c0392b", gray: "#9ca3af", other: "#a78bfa" };
-const EYE_COLORS = ["brown", "blue", "green", "hazel", "gray"];
-const EYE_LABELS: Record<string, string> = { brown: "Карие", blue: "Голубые", green: "Зелёные", hazel: "Ореховые", gray: "Серые" };
-const EYE_DOTS: Record<string, string> = { brown: "#6b3a2a", blue: "#60a5fa", green: "#34d399", hazel: "#78716c", gray: "#9ca3af" };
-const GENDERS = ["male", "female", "nonbinary", "other"];
-const GENDER_LABELS: Record<string, string> = { male: "Мужчины", female: "Женщины", nonbinary: "Небинарные", other: "Другие" };
+const BODY_TYPES = ["Худощавое", "Обычное", "Спортивное", "Пышное", "Полное"];
+const HAIR_COLORS = ["Чёрные", "Тёмные", "Светлые", "Рыжие", "Серые"];
+const HAIR_DOTS: Record<string, string> = { "Чёрные": "#1a1a1a", "Тёмные": "#4a3728", "Светлые": "#d4a843", "Рыжие": "#c45c1a", "Серые": "#9ca3af" };
+const EYE_COLORS = ["Карие", "Голубые", "Зелёные", "Серые"];
+const EYE_DOTS: Record<string, string> = { "Карие": "#6b3a2a", "Голубые": "#3b82f6", "Зелёные": "#22c55e", "Серые": "#9ca3af" };
+const GENDERS = ["Мужской", "Женский", "Небинарный", "Другой"];
+const GENDER_LABELS: Record<string, string> = { "Мужской": "Мужчины", "Женский": "Женщины", "Небинарный": "Небинарные", "Другой": "Другие" };
 
 const EMPTY_FILTERS: FilterState = {
   genders: [],
@@ -150,6 +147,7 @@ export function FeedFilters({ onChange }: Props) {
               </div>
               <button
                 onClick={handleClose}
+                aria-label="Закрыть фильтры"
                 className="w-8 h-8 rounded-full flex items-center justify-center transition-colors hover:bg-white/10 active:scale-90"
               >
                 <X size={18} className="text-gray-400" />
@@ -240,7 +238,7 @@ export function FeedFilters({ onChange }: Props) {
                   <div className="flex flex-wrap gap-2">
                     {BODY_TYPES.map((bt) => (
                       <Chip key={bt} active={draft.bodyTypes.includes(bt)} onClick={() => update({ bodyTypes: toggle(draft.bodyTypes, bt) })}>
-                        {BODY_TYPE_LABELS[bt]}
+                        {bt}
                       </Chip>
                     ))}
                   </div>
@@ -261,7 +259,7 @@ export function FeedFilters({ onChange }: Props) {
                         }}
                       >
                         <span className="w-3 h-3 rounded-full" style={{ background: HAIR_DOTS[hc], border: "1px solid rgba(255,255,255,0.2)" }} />
-                        {HAIR_LABELS[hc]}
+                        {hc}
                       </button>
                     ))}
                   </div>
@@ -282,7 +280,7 @@ export function FeedFilters({ onChange }: Props) {
                         }}
                       >
                         <span className="w-3 h-3 rounded-full" style={{ background: EYE_DOTS[ec], border: "1px solid rgba(255,255,255,0.2)" }} />
-                        {EYE_LABELS[ec]}
+                        {ec}
                       </button>
                     ))}
                   </div>
@@ -377,6 +375,7 @@ function Section({
     <div>
       <button
         className="flex items-center justify-between w-full mb-3"
+        aria-expanded={isOpen}
         onClick={() => setExpanded((e) => ({ ...e, [id]: !isOpen }))}
       >
         <span className="text-sm font-semibold text-white">{label}</span>
@@ -412,7 +411,7 @@ function TriToggle({ label, value, onChange }: { label: string; value: boolean |
       <div className="flex rounded-lg overflow-hidden" style={{ border: "1px solid rgba(255,255,255,0.1)" }}>
         {([null, true, false] as const).map((v, i) => (
           <button
-            key={i}
+            key={String(v)}
             onClick={() => onChange(v)}
             className="px-3 py-1 text-xs transition-all"
             style={{

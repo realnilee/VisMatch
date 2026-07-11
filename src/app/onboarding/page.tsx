@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "motion/react";
 import { ArrowRight, ArrowLeft, Check, Loader2, Camera } from "lucide-react";
 import Link from "next/link";
 import { LogoIcon } from "@/components/landing/LogoIcon";
 import { saveProfile } from "@/server/actions/onboarding";
+import { CityAutocomplete } from "@/components/ui/CityAutocomplete";
 
 // ── Types ──────────────────────────────────────────────────────────
 interface FormData {
@@ -137,7 +138,13 @@ const SELECT_STYLE = {
 };
 
 const TOTAL_STEPS = 5;
-const STEP_TITLES = ["Расскажи о себе", "Твоя внешность", "Цели и интересы", "Твои предпочтения", "Фото профиля"];
+const STEP_TITLES = [
+  "Расскажи о себе",
+  "Твоя внешность",
+  "Цели и интересы",
+  "Твои предпочтения",
+  "Фото профиля",
+];
 
 const PREF_GENDERS = [
   { value: "male", label: "Мужчины" },
@@ -288,6 +295,15 @@ export default function OnboardingPage() {
   const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const previewUrlsRef = useRef<string[]>([]);
+
+  // Revoke all blob URLs on unmount to prevent memory leaks
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
+
 
   const set = (field: keyof FormData, value: unknown) =>
     setForm((f) => ({ ...f, [field]: value }));
@@ -316,7 +332,10 @@ export default function OnboardingPage() {
     if (!incoming.length) return;
     setPhotoFiles((prev) => {
       const combined = [...prev, ...incoming].slice(0, 6);
-      setPhotoPreviews(combined.map((f) => URL.createObjectURL(f)));
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      const urls = combined.map((f) => URL.createObjectURL(f));
+      previewUrlsRef.current = urls;
+      setPhotoPreviews(urls);
       return combined;
     });
     e.target.value = "";
@@ -325,10 +344,14 @@ export default function OnboardingPage() {
   function removePhoto(index: number) {
     setPhotoFiles((prev) => {
       const updated = prev.filter((_, i) => i !== index);
-      setPhotoPreviews(updated.map((f) => URL.createObjectURL(f)));
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      const urls = updated.map((f) => URL.createObjectURL(f));
+      previewUrlsRef.current = urls;
+      setPhotoPreviews(urls);
       return updated;
     });
   }
+
 
   function validateStep() {
     setError("");
@@ -371,52 +394,57 @@ export default function OnboardingPage() {
   async function submit() {
     if (!validateStep()) return;
     setLoading(true);
-    const pendingUsername = getPendingUsername();
-    const res = await saveProfile({
-      username: pendingUsername,
-      displayName: form.displayName,
-      birthDate,
-      gender: form.gender,
-      orientation: form.orientation,
-      height: form.height ? parseInt(form.height) : null,
-      bodyType: form.bodyType,
-      hairColor: resolvedHairColor,
-      eyeColor: resolvedEyeColor,
-      ethnicity: resolvedEthnicity,
-      hasTattoos: form.hasTattoos,
-      hasPiercings: form.hasPiercings,
-      lookingFor: form.lookingFor,
-      interests: form.interests,
-      bio: form.bio,
-      smoking: form.smoking,
-      alcohol: form.alcohol,
-      sport: form.sport,
-      languages: form.languages,
-      dayMode: form.dayMode,
-      city: form.city,
-      country: form.country,
-      prefGenders: form.prefGenders,
-      prefAgeMin: form.prefAgeMin,
-      prefAgeMax: form.prefAgeMax,
-      prefBodyTypes: form.prefBodyTypes,
-      prefHairColors: form.prefHairColors,
-    });
-    if (res.error) {
-      setError(res.error);
+    setError("");
+    try {
+      const pendingUsername = getPendingUsername();
+      const res = await saveProfile({
+        username: pendingUsername,
+        displayName: form.displayName,
+        birthDate,
+        gender: form.gender,
+        orientation: form.orientation,
+        height: form.height ? parseInt(form.height) : null,
+        bodyType: form.bodyType,
+        hairColor: resolvedHairColor,
+        eyeColor: resolvedEyeColor,
+        ethnicity: resolvedEthnicity,
+        hasTattoos: form.hasTattoos,
+        hasPiercings: form.hasPiercings,
+        lookingFor: form.lookingFor,
+        interests: form.interests,
+        bio: form.bio,
+        smoking: form.smoking,
+        alcohol: form.alcohol,
+        sport: form.sport,
+        languages: form.languages,
+        dayMode: form.dayMode,
+        city: form.city,
+        country: form.country,
+        prefGenders: form.prefGenders,
+        prefAgeMin: form.prefAgeMin,
+        prefAgeMax: form.prefAgeMax,
+        prefBodyTypes: form.prefBodyTypes,
+        prefHairColors: form.prefHairColors,
+      });
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      const fd = new FormData();
+      photoFiles.forEach((f) => fd.append("photos", f));
+      const up = await fetch("/api/upload?mode=onboarding", { method: "POST", body: fd });
+      if (!up.ok) {
+        setError("Ошибка загрузки фото. Попробуй ещё раз.");
+        return;
+      }
+      // Clear the pending username cookie
+      document.cookie = "pending_username=; path=/; max-age=0";
+      router.push("/feed");
+    } catch {
+      setError("Произошла ошибка. Попробуй ещё раз.");
+    } finally {
       setLoading(false);
-      return;
     }
-    const fd = new FormData();
-    photoFiles.forEach((f) => fd.append("photos", f));
-    const up = await fetch("/api/upload?mode=onboarding", { method: "POST", body: fd });
-    setLoading(false);
-    if (!up.ok) {
-      setError("Ошибка загрузки фото. Попробуй ещё раз.");
-      return;
-    }
-    // Clear the pending username cookie
-    document.cookie = "pending_username=; path=/; max-age=0";
-    router.push("/feed");
   }
 
   const progress = ((step - 1) / TOTAL_STEPS) * 100;
@@ -560,12 +588,11 @@ export default function OnboardingPage() {
                       ))}
                     </select>
                   </div>
-                  <Input
-                    label="Город"
-                    placeholder="Москва"
+                  <CityAutocomplete
                     value={form.city}
-                    onChange={(e) => set("city", e.target.value)}
-                    required
+                    onChange={(v) => set("city", v)}
+                    countryCode={form.country}
+                    label="Город"
                   />
                 </div>
               )}
@@ -917,7 +944,6 @@ export default function OnboardingPage() {
             </motion.div>
           </AnimatePresence>
 
-          {/* Error */}
           {error && (
             <p className="text-red-400 text-sm mt-4 text-center">{error}</p>
           )}
@@ -955,7 +981,7 @@ export default function OnboardingPage() {
                 ) : (
                   <>
                     <Check size={15} />
-                    Готово!
+                    Завершить
                   </>
                 )}
               </button>

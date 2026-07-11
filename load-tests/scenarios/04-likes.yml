@@ -1,0 +1,50 @@
+# Scenario 04: Likes — 1000 likes from different users
+# Tests the likeUser server action via the feed swipe flow.
+# Requires: authenticated sessions (pre-populated users).
+# Expected: 429 or "limit_reached" after daily limit is hit per user.
+
+config:
+  target: "{{ $processEnvironment.TARGET_URL || 'http://localhost:3000' }}"
+  phases:
+    - name: "Ramp — 100 users swiping"
+      duration: 60
+      arrivalRate: 10
+      rampTo: 100
+    - name: "Peak — 1000 likes"
+      duration: 60
+      arrivalRate: 1000
+    - name: "Cooldown"
+      duration: 30
+      arrivalRate: 10
+  http:
+    timeout: 10
+  ensure:
+    p95: 800
+    maxErrorRate: 5
+
+scenarios:
+  - name: "Swipe right (like)"
+    flow:
+      # Use pre-issued session cookie stored in environment
+      - post:
+          url: "/api/feed/skips"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            userId: "{{ $processEnvironment.TEST_TARGET_USER_ID }}"
+          expect:
+            - statusCode: [200, 401, 429]
+
+  - name: "Skip user"
+    flow:
+      - post:
+          url: "/api/feed/skips"
+          headers:
+            Cookie: "{{ $processEnvironment.TEST_SESSION_COOKIE }}"
+            Content-Type: "application/json"
+          json:
+            toUserId: "{{ $processEnvironment.TEST_TARGET_USER_ID }}"
+            action: "skip"
+          expect:
+            - statusCode: [200, 401, 429]
