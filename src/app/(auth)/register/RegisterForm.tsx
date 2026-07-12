@@ -37,19 +37,15 @@ const PERSONA_SDK_URL = "https://cdn.withpersona.com/dist/persona-v5-latest.js";
 function loadPersonaSDK(): Promise<void> {
   return new Promise((resolve, reject) => {
     if (window.Persona) { resolve(); return; }
+    // Remove any stale/failed script so we always get a fresh load
     const existing = document.querySelector(`script[src="${PERSONA_SDK_URL}"]`);
-    if (existing) {
-      const check = setInterval(() => {
-        if (window.Persona) { clearInterval(check); resolve(); }
-      }, 50);
-      setTimeout(() => { clearInterval(check); reject(new Error("Persona SDK timeout")); }, 10000);
-      return;
-    }
+    if (existing) existing.remove();
     const s = document.createElement("script");
     s.src = PERSONA_SDK_URL;
     s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => reject(new Error("Persona SDK не загрузился. Проверь соединение."));
+    const timer = setTimeout(() => reject(new Error("Persona SDK timeout — проверь соединение")), 15000);
+    s.onload = () => { clearTimeout(timer); window.Persona ? resolve() : reject(new Error("Persona SDK не инициализировался")); };
+    s.onerror = () => { clearTimeout(timer); reject(new Error("Persona SDK не загрузился. Проверь соединение.")); };
     document.head.appendChild(s);
   });
 }
