@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
+import { flushSync } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { SwipeCard, FeedCard } from "./SwipeCard";
 import { likeUser, skipUser } from "@/server/actions/likes";
@@ -62,7 +63,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
     if (isGuest) { setGuestModal({ open: true, reason: "Зарегистрируйтесь, чтобы ставить лайки" }); return; }
     const top = cards[0];
     if (!top) return;
-    setExitDir("like");
+    flushSync(() => setExitDir("like"));
     removeTop();
     const result = await likeUser(top.userId, false);
     if (result.type === "matched") {
@@ -75,7 +76,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
   }, [cards, removeTop, isGuest, showCelebration]);
 
   const handleSkip = useCallback(async () => {
-    setExitDir("skip");
+    flushSync(() => setExitDir("skip"));
     if (isGuest) { removeTop(); return; }
     const top = cards[0];
     if (!top) return;
@@ -92,7 +93,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
     }
     const top = cards[0];
     if (!top) return;
-    setExitDir("super");
+    flushSync(() => setExitDir("super"));
     removeTop();
     setSuperToast(true);
     const result = await likeUser(top.userId, true);

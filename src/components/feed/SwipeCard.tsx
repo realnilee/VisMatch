@@ -71,11 +71,11 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index, exi
 
   const exitAnimation = isTop
     ? exitDir === "like"
-      ? { x: 650, transition: { type: "spring" as const, stiffness: 220, damping: 28 } }
+      ? { x: 720, rotate: 24, transition: { type: "spring" as const, stiffness: 160, damping: 22, mass: 0.85 } }
       : exitDir === "skip"
-      ? { x: -650, transition: { type: "spring" as const, stiffness: 220, damping: 28 } }
-      : { y: -700, opacity: 0, transition: { type: "spring" as const, stiffness: 220, damping: 28 } }
-    : { opacity: 0, transition: { duration: 0.12 } };
+      ? { x: -720, rotate: -24, transition: { type: "spring" as const, stiffness: 160, damping: 22, mass: 0.85 } }
+      : { y: -720, scale: 0.82, opacity: 0, transition: { type: "spring" as const, stiffness: 200, damping: 28 } }
+    : { opacity: 0, scale: 0.96, transition: { duration: 0.15 } };
 
   if (!isTop) {
     return (
@@ -101,6 +101,8 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index, exi
       aria-label={`Профиль ${card.displayName}, ${card.age} лет`}
       className="absolute inset-0 rounded-3xl overflow-hidden cursor-grab active:cursor-grabbing select-none"
       style={{ x, y, rotate, opacity: cardOpacity, zIndex: 20 }}
+      initial={{ scale: 0.94, y: 18 }}
+      animate={{ scale: 1, y: 0, transition: { type: "spring", stiffness: 280, damping: 26 } }}
       drag
       dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
       dragElastic={0.85}
