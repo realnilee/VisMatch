@@ -47,9 +47,10 @@ export function VerifyGate({ hasProfile }: { hasProfile: boolean }) {
       }
 
       const { DiditSdk } = await import("@didit-protocol/sdk-web");
-      DiditSdk.shared.onComplete = (result: { status: string }) => {
-        if (result.status === "cancelled") { setPhase("idle"); return; }
-        if (result.status === "failed") {
+      DiditSdk.shared.onComplete = (result) => {
+        const status = (result as unknown as { status?: string }).status;
+        if (status === "cancelled") { setPhase("idle"); return; }
+        if (status === "failed") {
           setError("Ошибка верификации. Попробуй ещё раз.");
           setPhase("idle");
           return;
