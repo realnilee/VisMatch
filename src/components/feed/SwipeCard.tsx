@@ -71,11 +71,11 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index, exi
 
   const exitAnimation = isTop
     ? exitDir === "like"
-      ? { x: 720, rotate: 24, transition: { type: "spring" as const, stiffness: 160, damping: 22, mass: 0.85 } }
+      ? { x: 750, rotate: 28, transition: { type: "spring" as const, stiffness: 65, damping: 14, mass: 1.1 } }
       : exitDir === "skip"
-      ? { x: -720, rotate: -24, transition: { type: "spring" as const, stiffness: 160, damping: 22, mass: 0.85 } }
-      : { y: -720, scale: 0.82, opacity: 0, transition: { type: "spring" as const, stiffness: 200, damping: 28 } }
-    : { opacity: 0, scale: 0.96, transition: { duration: 0.15 } };
+      ? { x: -750, rotate: -28, transition: { type: "spring" as const, stiffness: 65, damping: 14, mass: 1.1 } }
+      : { y: -750, scale: 0.8, opacity: 0, transition: { type: "spring" as const, stiffness: 90, damping: 18 } }
+    : { opacity: 0, scale: 0.96, transition: { duration: 0.18 } };
 
   if (!isTop) {
     return (

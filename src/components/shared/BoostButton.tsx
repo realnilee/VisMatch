@@ -109,14 +109,14 @@ export function BoostButton({ plan }: { plan: Plan }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center px-4 pb-4 sm:pb-0"
+            className="fixed inset-0 z-50 flex items-center justify-center px-4"
             style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(10px)" }}
             onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); }}
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 24 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: 24 }}
+              initial={{ opacity: 0, scale: 0.88 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.88 }}
               transition={{ type: "spring", stiffness: 280, damping: 26 }}
               className="w-full max-w-sm rounded-3xl p-6 flex flex-col gap-4 relative"
               style={{ background: "#0D0D1A", border: "1px solid rgba(255,255,255,0.1)" }}

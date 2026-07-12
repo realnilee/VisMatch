@@ -131,7 +131,7 @@ export function GiftPicker({
 
           {/* Modal */}
           <motion.div
-            className="fixed inset-0 flex items-end sm:items-center justify-center p-3 sm:p-6"
+            className="fixed inset-0 flex items-center justify-center p-3 sm:p-6"
             style={{ zIndex: 9996 }}
             onClick={onClose}
           >

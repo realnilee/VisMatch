@@ -88,7 +88,7 @@ export function DeleteAccountModal({ open, onClose, displayName }: Props) {
           animate="visible"
           exit="hidden"
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center p-4"
+          className="fixed inset-0 z-[70] flex items-center justify-center p-4"
           style={{ background: "rgba(0,0,0,0.7)", backdropFilter: "blur(6px)" }}
           onClick={handleClose}
         >
