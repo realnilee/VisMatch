@@ -1,6 +1,5 @@
 import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { LayoutDashboard, Users, Image, FileText, BadgeCheck, Flag, BarChart2, Gift, Coins, Bot, TrendingUp } from "lucide-react";
 import { db } from "@/lib/db";
 import { AdminNav } from "./AdminNav";
 
@@ -21,18 +20,18 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!dbUser || dbUser.role !== "ADMIN") redirect("/feed");
 
   const NAV = [
-    { href: "/admin", label: "Dashboard", icon: LayoutDashboard, badge: null },
-    { href: "/admin/users", label: "Пользователи", icon: Users, badge: null },
-    { href: "/admin/photos", label: "Фото", icon: Image, badge: null },
-    { href: "/admin/reports", label: "Жалобы", icon: Flag, badge: openReports > 0 ? openReports : null },
-    { href: "/admin/logs", label: "Логи ошибок", icon: FileText, badge: null },
-    { href: "/admin/verification", label: "Верификация", icon: BadgeCheck, badge: null },
-    { href: "/admin/verification-requests", label: "Заявки на галочку", icon: BadgeCheck, badge: pendingVerif > 0 ? pendingVerif : null },
-    { href: "/admin/analytics",   label: "Аналитика",   icon: BarChart2,  badge: null },
-    { href: "/admin/gifts",       label: "Подарки",      icon: Gift,       badge: null },
-    { href: "/admin/coins",       label: "Монеты",       icon: Coins,      badge: null },
-    { href: "/admin/bots",        label: "Боты",         icon: Bot,        badge: null },
-    { href: "/admin/revenue",     label: "Revenue",      icon: TrendingUp, badge: null },
+    { href: "/admin",                       label: "Dashboard",         badge: null },
+    { href: "/admin/users",                 label: "Пользователи",      badge: null },
+    { href: "/admin/photos",                label: "Фото",              badge: null },
+    { href: "/admin/reports",               label: "Жалобы",            badge: openReports > 0 ? openReports : null },
+    { href: "/admin/logs",                  label: "Логи ошибок",       badge: null },
+    { href: "/admin/verification",          label: "Верификация",        badge: null },
+    { href: "/admin/verification-requests", label: "Заявки на галочку", badge: pendingVerif > 0 ? pendingVerif : null },
+    { href: "/admin/analytics",             label: "Аналитика",         badge: null },
+    { href: "/admin/gifts",                 label: "Подарки",           badge: null },
+    { href: "/admin/coins",                 label: "Монеты",            badge: null },
+    { href: "/admin/bots",                  label: "Боты",              badge: null },
+    { href: "/admin/revenue",               label: "Revenue",           badge: null },
   ];
 
   return (

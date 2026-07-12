@@ -8,10 +8,24 @@ import {
   ShieldCheck, BadgeCheck, Flag, BarChart2, Gift, Coins, Bot, TrendingUp, Menu, X,
 } from "lucide-react";
 
+const ICONS: Record<string, React.ElementType> = {
+  "/admin":                       LayoutDashboard,
+  "/admin/users":                 Users,
+  "/admin/photos":                Image,
+  "/admin/reports":               Flag,
+  "/admin/logs":                  FileText,
+  "/admin/verification":          BadgeCheck,
+  "/admin/verification-requests": BadgeCheck,
+  "/admin/analytics":             BarChart2,
+  "/admin/gifts":                 Gift,
+  "/admin/coins":                 Coins,
+  "/admin/bots":                  Bot,
+  "/admin/revenue":               TrendingUp,
+};
+
 type NavItem = {
   href: string;
   label: string;
-  icon: React.ElementType;
   badge: number | null;
 };
 
@@ -42,7 +56,8 @@ export function AdminNav({ nav }: { nav: NavItem[] }) {
       </div>
 
       <nav className="flex-1 py-4 px-3 space-y-0.5 overflow-y-auto">
-        {nav.map(({ href, label, icon: Icon, badge }) => {
+        {nav.map(({ href, label, badge }) => {
+          const Icon = ICONS[href] ?? LayoutDashboard;
           const active = pathname === href;
           return (
             <Link
