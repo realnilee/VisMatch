@@ -47,15 +47,15 @@ export function VerifyGate({ hasProfile }: { hasProfile: boolean }) {
       }
 
       const { DiditSdk } = await import("@didit-protocol/sdk-web");
-      DiditSdk.shared.onComplete = () => {
+      DiditSdk.shared.onComplete = (result: { status: string }) => {
+        if (result.status === "cancelled") { setPhase("idle"); return; }
+        if (result.status === "failed") {
+          setError("Ошибка верификации. Попробуй ещё раз.");
+          setPhase("idle");
+          return;
+        }
         setPhase("checking");
         startPolling();
-      };
-      DiditSdk.shared.onCancel = () => setPhase("idle");
-      DiditSdk.shared.onError = (err: unknown) => {
-        console.error("[Didit]", err);
-        setError("Ошибка верификации. Попробуй ещё раз.");
-        setPhase("idle");
       };
       DiditSdk.shared.startVerification({ url: d.url });
       setPhase("open");
