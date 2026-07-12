@@ -32,16 +32,17 @@ declare global {
   interface Window { Persona?: { Client: PersonaClientCtor } }
 }
 
-const PERSONA_SDK_URL = "https://cdn.withpersona.com/dist/persona-v5.2.0.js";
+const PERSONA_SDK_URL = "https://cdn.withpersona.com/dist/persona-v5-latest.js";
 
 function loadPersonaSDK(): Promise<void> {
   return new Promise((resolve, reject) => {
     if (window.Persona) { resolve(); return; }
-    if (document.querySelector(`script[src="${PERSONA_SDK_URL}"]`)) {
-      // already injected — wait for it
+    const existing = document.querySelector(`script[src="${PERSONA_SDK_URL}"]`);
+    if (existing) {
       const check = setInterval(() => {
         if (window.Persona) { clearInterval(check); resolve(); }
       }, 50);
+      setTimeout(() => { clearInterval(check); reject(new Error("Persona SDK timeout")); }, 10000);
       return;
     }
     const s = document.createElement("script");

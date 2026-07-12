@@ -38,6 +38,7 @@ type Props = {
   onSuperLike?: () => void;
   isTop: boolean;
   index: number;
+  exitDir?: "like" | "skip" | "super";
 };
 
 const LF_LABELS: Record<string, string> = {
@@ -50,7 +51,7 @@ const LF_LABELS: Record<string, string> = {
 const SCORE_COLOR = (s: number) =>
   s >= 80 ? "#4ade80" : s >= 60 ? "#f0abfc" : "#9ca3af";
 
-export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: Props) {
+export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index, exitDir = "like" }: Props) {
   const x = useMotionValue(0);
   const y = useMotionValue(0);
   const rotate = useTransform(x, [-200, 200], [-18, 18]);
@@ -68,9 +69,17 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
   const scale = isTop ? 1 : Math.max(0.93 - index * 0.04, 0.85);
   const yOffset = isTop ? 0 : index * 14;
 
+  const exitAnimation = isTop
+    ? exitDir === "like"
+      ? { x: 650, transition: { type: "spring" as const, stiffness: 220, damping: 28 } }
+      : exitDir === "skip"
+      ? { x: -650, transition: { type: "spring" as const, stiffness: 220, damping: 28 } }
+      : { y: -700, opacity: 0, transition: { type: "spring" as const, stiffness: 220, damping: 28 } }
+    : { opacity: 0, transition: { duration: 0.12 } };
+
   if (!isTop) {
     return (
-      <div
+      <motion.div
         className="absolute inset-0 rounded-3xl"
         style={{
           transform: `scale(${scale}) translateY(${yOffset}px)`,
@@ -78,6 +87,7 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
           background: "rgba(19,19,31,0.85)",
           border: "1px solid rgba(255,255,255,0.06)",
         }}
+        exit={{ opacity: 0, transition: { duration: 0.12 } }}
       />
     );
   }
@@ -94,8 +104,10 @@ export function SwipeCard({ card, onLike, onSkip, onSuperLike, isTop, index }: P
       drag
       dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
       dragElastic={0.85}
+      dragMomentum={false}
       onDragEnd={handleDragEnd}
       whileTap={{ scale: 0.98 }}
+      exit={exitAnimation}
     >
       {/* Background */}
       <div className="absolute inset-0">

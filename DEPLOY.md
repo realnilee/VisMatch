@@ -43,6 +43,21 @@ ssh root@213.239.159.225
 
 Скрипт автоматически: подтянет изменения → установит зависимости → пересоберёт → перезапустит.
 
+### Содержимое deploy.sh (если скрипт не существует — создать вручную)
+```bash
+cat > /var/www/vismatch/deploy.sh << 'EOF'
+#!/bin/bash
+set -e
+cd /var/www/vismatch
+git pull
+npm install --legacy-peer-deps
+npm run build
+pm2 restart vismatch
+echo "Deploy complete!"
+EOF
+chmod +x /var/www/vismatch/deploy.sh
+```
+
 ---
 
 ## Деплой с изменением схемы БД (новые поля, таблицы, модели)

@@ -27,6 +27,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
   const [fetchError, setFetchError] = useState(false);
   const [skipsCleared, setSkipsCleared] = useState(false);
   const [viewedCount, setViewedCount] = useState(0);
+  const [exitDir, setExitDir] = useState<"like" | "skip" | "super">("like");
 
   // Modals
   const [guestModal, setGuestModal]     = useState<{ open: boolean; reason?: string }>({ open: false });
@@ -61,6 +62,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
     if (isGuest) { setGuestModal({ open: true, reason: "Зарегистрируйтесь, чтобы ставить лайки" }); return; }
     const top = cards[0];
     if (!top) return;
+    setExitDir("like");
     removeTop();
     const result = await likeUser(top.userId, false);
     if (result.type === "matched") {
@@ -73,6 +75,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
   }, [cards, removeTop, isGuest, showCelebration]);
 
   const handleSkip = useCallback(async () => {
+    setExitDir("skip");
     if (isGuest) { removeTop(); return; }
     const top = cards[0];
     if (!top) return;
@@ -89,6 +92,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
     }
     const top = cards[0];
     if (!top) return;
+    setExitDir("super");
     removeTop();
     setSuperToast(true);
     const result = await likeUser(top.userId, true);
@@ -261,6 +265,7 @@ export function SwipeStack({ initialCards, filters, isGuest = false, hasSkips = 
               onLike={handleLike}
               onSkip={handleSkip}
               onSuperLike={handleSuperLike}
+              exitDir={i === 0 ? exitDir : "like"}
             />
           ))}
         </AnimatePresence>
