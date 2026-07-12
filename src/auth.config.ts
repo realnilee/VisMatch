@@ -6,6 +6,7 @@ import type { NextAuthConfig } from "next-auth";
 const PROTECTED = ["/onboarding"];
 
 export const authConfig: NextAuthConfig = {
+  trustHost: true,
   pages: {
     signIn: "/login",
   },

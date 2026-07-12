@@ -9,6 +9,7 @@ import { consumePostRegBypass } from "@/lib/post-reg-bypass";
 
 export const { auth, handlers, signIn, signOut } = NextAuth({
   ...authConfig,
+  trustHost: true,
   providers: [
     Credentials({
       credentials: {
