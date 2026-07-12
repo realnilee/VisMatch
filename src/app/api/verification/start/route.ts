@@ -5,8 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 
 /**
  * POST /api/verification/start
- * Creates a Persona inquiry and returns the hosted verification URL.
- * In dev (no credentials) auto-approves and returns /profile?verified=true.
+ * Legacy route — kept for compatibility. New flow uses /api/verify (Didit).
+ * In dev: auto-approves and returns /profile?verified=true.
  */
 export async function POST(req: NextRequest) {
   const session = await auth();

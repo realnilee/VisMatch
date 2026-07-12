@@ -50,7 +50,7 @@ export function VerificationUpload({ status: initialStatus }: Props) {
         return;
       }
 
-      // Internal redirect (dev bypass) vs external Yoti URL
+      // Internal redirect (dev bypass)
       if (d.url.startsWith("/")) {
         setStatus("APPROVED");
         router.refresh();
@@ -90,7 +90,7 @@ export function VerificationUpload({ status: initialStatus }: Props) {
         >
           <div className="flex items-center gap-1.5 mb-0.5">
             <ShieldCheck size={13} className="text-fuchsia-400" />
-            <p className="text-xs text-fuchsia-300 font-semibold">Что проверяет Persona:</p>
+            <p className="text-xs text-fuchsia-300 font-semibold">Что проверяет Didit:</p>
           </div>
           <ul className="text-xs text-gray-400 space-y-0.5 list-disc list-inside">
             <li>Документ, удостоверяющий личность (паспорт / ID)</li>
@@ -98,7 +98,7 @@ export function VerificationUpload({ status: initialStatus }: Props) {
             <li>Возраст 18+</li>
           </ul>
           <p className="text-[11px] text-gray-600 mt-0.5">
-            Перенаправит на защищённую страницу Persona. Данные документа не хранятся на наших серверах.
+            Верификация выполняется через Didit. Данные документа не хранятся на наших серверах.
           </p>
         </div>
       )}
@@ -120,10 +120,10 @@ export function VerificationUpload({ status: initialStatus }: Props) {
             <BadgeCheck size={15} />
           )}
           {loading
-            ? "Подключаемся к Persona..."
+            ? "Подключаемся к Didit..."
             : status === "PENDING_REVIEW"
             ? "Пройти верификацию повторно"
-            : "Верифицировать через Persona"}
+            : "Верифицировать через Didit"}
           {!loading && <ExternalLink size={11} className="opacity-50" />}
         </button>
       )}

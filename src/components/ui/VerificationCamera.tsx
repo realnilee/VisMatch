@@ -78,7 +78,7 @@ export function VerificationCamera({ onCapture, resetKey }: Props) {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    // Draw unmirrored for Yoti (video is mirrored via CSS only)
+    // Draw unmirrored (video is mirrored via CSS only)
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
     ctx.drawImage(video, 0, 0);
@@ -159,7 +159,7 @@ export function VerificationCamera({ onCapture, resetKey }: Props) {
           style={{ transform: "scaleX(-1)", display: phase === "active" ? "block" : "none" }}
         />
 
-        {/* Captured preview — unmirrored (as sent to Yoti) */}
+        {/* Captured preview — unmirrored */}
         {preview && phase === "captured" && (
           // eslint-disable-next-line @next/next/no-img-element
           <img

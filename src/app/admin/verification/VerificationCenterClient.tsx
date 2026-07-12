@@ -169,7 +169,7 @@ export function VerificationCenterClient({ sessions: initial }: Props) {
                     {/* AI results */}
                     <div className="flex flex-wrap gap-x-5 gap-y-1 mt-3 text-xs">
                       <span className={s.estimatedAge && s.estimatedAge >= 18 ? "text-green-400" : "text-yellow-400"}>
-                        Yoti возраст: {s.estimatedAge != null ? `~${s.estimatedAge} лет` : "—"}
+                        Возраст: {s.estimatedAge != null ? `~${s.estimatedAge} лет` : "—"}
                       </span>
                       <span className={s.livenessPassed ? "text-green-400" : "text-red-400"}>
                         Лайвнесс: {s.livenessPassed == null ? "—" : s.livenessPassed ? "✓ Пройден" : "✗ Не пройден"}

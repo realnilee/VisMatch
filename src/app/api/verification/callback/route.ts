@@ -5,8 +5,8 @@ import { db } from "@/lib/db";
 /**
  * GET /api/verification/callback
  *
- * Persona redirects here after the user completes the hosted flow.
- * Query params from Persona: inquiry-id, status (client hint — not trusted)
+ * Legacy callback route (kept for compatibility).
+ * Query params: inquiry-id, status (client hint — not trusted)
  *
  * Smart redirect:
  *   - passed + no profile  → /onboarding   (new user, just registered)

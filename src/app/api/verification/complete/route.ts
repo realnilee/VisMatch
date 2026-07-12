@@ -4,9 +4,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 /**
  * POST /api/verification/complete
- * Called by the Persona SDK onComplete callback (client-side) instead of the
- * server-to-server redirect callback. Takes inquiryId, re-fetches status from
- * Persona server-side, updates DB.
+ * Legacy completion route. Takes inquiryId and updates DB status.
  */
 export async function POST(req: NextRequest) {
   const session = await auth();

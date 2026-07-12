@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { CheckCircle } from "lucide-react";
 
-// Shown in the Persona new-tab after verification completes.
+// Shown after Didit verification completes.
 // Auto-closes after 2 seconds; falls back to a "close this tab" message.
 export default function VerifyDonePage() {
   useEffect(() => {

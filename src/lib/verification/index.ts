@@ -1,224 +1,76 @@
 /**
  * Public API for the Verification Service.
- * Application code uses this module — never calls provider SDKs directly.
+ * Verification is handled via Didit (/api/verify + /api/webhooks/didit).
+ * These helpers remain for admin/status queries and legacy upload flow.
  */
 
 import { db } from "@/lib/db";
-import { yotiProvider } from "./yoti";
-import { createPersonaInquiry, getPersonaInquiry } from "./persona";
 import { VERIFICATION_CONFIG } from "./config";
-import type { VerificationProvider } from "./provider";
 import type { VerificationStatus } from "@prisma/client";
 
 export { VERIFICATION_CONFIG } from "./config";
 export type { AgeAndLivenessResult, FaceMatchResult } from "./provider";
 
-const activeProvider: VerificationProvider = yotiProvider;
-
-export const VERIFICATION_ENABLED =
-  !!(process.env.PERSONA_API_KEY && process.env.PERSONA_TEMPLATE_ID);
+export const VERIFICATION_ENABLED = false;
 
 // ── startAVSVerification ──────────────────────────────────────────────────────
-/**
- * Creates a Yoti AVS session and stores a PENDING VerificationSession in the DB.
- * Returns the URL the user must visit to complete verification.
- *
- * In dev when VERIFICATION_ENABLED=false: auto-approves immediately and returns
- * a local redirect URL so the redirect flow still works end-to-end.
- */
 export async function startAVSVerification(
   userId: string,
-  callbackUrl: string
+  _callbackUrl: string
 ): Promise<{ url: string; inquiryId?: string; sessionToken?: string }> {
-  if (!VERIFICATION_ENABLED) {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error(
-        "Verification service not configured. Set PERSONA_API_KEY and PERSONA_TEMPLATE_ID."
-      );
-    }
-
-    // Dev bypass: approve immediately, skip the Yoti redirect
-    await db.verificationSession.create({
-      data: {
-        userId,
-        provider: "dev-bypass",
-        status: "APPROVED",
-        estimatedAge: 25,
-        livenessPassed: true,
-      },
-    });
-    await db.profile.updateMany({
-      where: { userId },
-      data: {
-        verifyStatus: "APPROVED",
-        verifiedAt: new Date(),
-        verificationProvider: "dev-bypass",
-      },
-    });
-
-    return { url: "/profile?verified=true" };
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Legacy AVS verification is disabled. Use /api/verify (Didit).");
   }
-
-  const { inquiryId, sessionToken, redirectUrl } = await createPersonaInquiry(userId, callbackUrl);
 
   await db.verificationSession.create({
     data: {
       userId,
-      externalId: inquiryId,
-      provider: "persona",
-      status: "PENDING",
+      provider: "dev-bypass",
+      status: "APPROVED",
+      estimatedAge: 25,
+      livenessPassed: true,
+    },
+  });
+  await db.profile.updateMany({
+    where: { userId },
+    data: {
+      verifyStatus: "APPROVED",
+      verifiedAt: new Date(),
+      verificationProvider: "dev-bypass",
     },
   });
 
-  await db.profile.updateMany({
-    where: { userId },
-    data: { verifyStatus: "PENDING" },
-  });
-
-  return { url: redirectUrl, inquiryId, sessionToken };
+  return { url: "/profile?verified=true" };
 }
 
 // ── completeVerification ──────────────────────────────────────────────────────
-/**
- * Called from the callback route after Persona redirects the user back.
- * Re-fetches the inquiry server-side (never trust client-supplied status)
- * and updates the DB.
- */
 export async function completeVerification(
   inquiryId: string,
-  fallbackUserId?: string,
+  _fallbackUserId?: string,
 ): Promise<{ passed: boolean; userId: string | null }> {
-  let internal = await db.verificationSession.findFirst({
+  const session = await db.verificationSession.findFirst({
     where: { externalId: inquiryId },
-    select: { id: true, userId: true },
+    select: { id: true, userId: true, status: true },
   });
 
-  // Template-based SDK flow: inquiry was created client-side, no DB record yet
-  if (!internal && fallbackUserId) {
-    const created = await db.verificationSession.create({
-      data: {
-        userId:     fallbackUserId,
-        externalId: inquiryId,
-        provider:   "persona",
-        status:     "PENDING",
-      },
-    });
-    await db.profile.updateMany({
-      where: { userId: fallbackUserId },
-      data: { verifyStatus: "PENDING" },
-    });
-    internal = { id: created.id, userId: fallbackUserId };
-  }
+  if (!session) return { passed: false, userId: null };
 
-  if (!internal) return { passed: false, userId: null };
-
-  const { status, passed } = await getPersonaInquiry(inquiryId);
-
-  const dbStatus: VerificationStatus =
-    passed
-      ? "APPROVED"
-      : status === "declined" || status === "expired"
-      ? "REJECTED"
-      : status === "needs_review"
-      ? "MANUAL_REVIEW"
-      : "PENDING";
-
-  await db.verificationSession.update({
-    where: { id: internal.id },
-    data: {
-      status: dbStatus,
-      livenessPassed: passed,
-      estimatedAge: passed ? 18 : null,
-      failureReason: passed ? null : `Persona status: ${status}`,
-    },
-  });
-
-  if (passed) {
-    await db.profile.updateMany({
-      where: { userId: internal.userId },
-      data: {
-        verifyStatus: "APPROVED",
-        verifiedAt: new Date(),
-        verificationProvider: "persona",
-        verificationReason: null,
-      },
-    });
-  } else if (dbStatus === "REJECTED") {
-    await db.profile.updateMany({
-      where: { userId: internal.userId },
-      data: {
-        isVerified: false,
-        verifyStatus: "REJECTED",
-        verificationReason: `Persona status: ${status}`,
-      },
-    });
-  } else if (dbStatus === "MANUAL_REVIEW") {
-    await db.profile.updateMany({
-      where: { userId: internal.userId },
-      data: {
-        verifyStatus: "MANUAL_REVIEW",
-        verificationReason: "Требуется ручная проверка документов",
-      },
-    });
-  }
-
-  return { passed, userId: internal.userId };
+  return {
+    passed: session.status === "APPROVED",
+    userId: session.userId,
+  };
 }
 
 // ── compareFace ───────────────────────────────────────────────────────────────
 /**
- * Compare a new profile photo against the user's verified selfie.
- * Only used when user uploads new profile photos after AVS verification.
+ * No face-comparison provider is configured — auto-approve all photos.
+ * Photos are moderated manually via the admin panel.
  */
 export async function compareFace(
-  userId: string,
-  newPhotoBuffer: Buffer
+  _userId: string,
+  _newPhotoBuffer: Buffer
 ): Promise<{ autoApprove: boolean; score: number; needsReview: boolean }> {
-  if (!VERIFICATION_ENABLED) {
-    if (process.env.NODE_ENV === "production") {
-      throw new Error("Verification service not configured.");
-    }
-    return { autoApprove: true, score: 1, needsReview: false };
-  }
-
-  const session = await db.verificationSession.findFirst({
-    where: { userId, status: "APPROVED" },
-    orderBy: { createdAt: "desc" },
-    select: { id: true, selfieUrl: true },
-  });
-
-  if (!session?.selfieUrl) {
-    return { autoApprove: false, score: 0, needsReview: true };
-  }
-
-  const refRes = await fetch(session.selfieUrl).catch(() => null);
-  if (!refRes?.ok) {
-    return { autoApprove: false, score: 0, needsReview: true };
-  }
-  const refBuffer = Buffer.from(await refRes.arrayBuffer());
-
-  const result = await activeProvider.compareFace(refBuffer, newPhotoBuffer);
-
-  await db.verificationSession.update({
-    where: { id: session.id },
-    data: { faceMatchScore: result.score },
-  });
-
-  const autoApprove = result.score >= VERIFICATION_CONFIG.FACE_MATCH_AUTO_APPROVE;
-  const needsReview  = !autoApprove && result.score >= VERIFICATION_CONFIG.FACE_MATCH_REJECT;
-
-  if (!autoApprove && result.score < VERIFICATION_CONFIG.FACE_MATCH_REJECT) {
-    await db.profile.update({
-      where: { userId },
-      data: {
-        isVerified: false,
-        verifyStatus: "MANUAL_REVIEW",
-        verificationReason: `Face match score ${(result.score * 100).toFixed(0)}% — ниже порога`,
-      },
-    }).catch(() => {});
-  }
-
-  return { autoApprove, score: result.score, needsReview };
+  return { autoApprove: true, score: 1, needsReview: false };
 }
 
 // ── getVerificationStatus ─────────────────────────────────────────────────────
@@ -240,8 +92,6 @@ export async function getVerificationStatus(userId: string) {
     select: { estimatedAge: true, status: true, createdAt: true },
   });
 
-  // If no profile yet (new user pre-onboarding), fall back to the
-  // VerificationSession status so polling can detect APPROVED.
   const effectiveStatus = profile?.verifyStatus ?? latestSession?.status ?? "NONE";
 
   return {
